@@ -1,4 +1,4 @@
-<script>window.__tvBuilt="2.1.52";</script>
+<script>window.__tvBuilt="2.1.53";</script>
 <title>Gelecek IPTV</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -771,6 +771,12 @@ html.is-android body.ui2 .home, html.is-android body.ui2 .rundown { grid-column:
     <h3>Başka cihazla eşitle</h3>
     <p class="hint">Favoriler, yarım kalan film / diziler, son izlenenler, dil ve ses eşitleme seçimleri öbür cihaza geçer (IPTV şifren gitmez). Öbür cihazda aynı liste ekli olmalı.</p>
     <div class="row-actions" style="justify-content:flex-start;flex-wrap:wrap"><button class="btn ghost" type="button" id="btnSyncOut">Bu cihazdakileri gönder</button></div>
+    <div id="errBox" hidden>
+      <h3>Son hata kaydı</h3>
+      <p class="hint" id="errHint">Uygulama çökerse ya da bir hata olursa burada görünür. WhatsApp ile gönderirsen sorunu birlikte çözeriz.</p>
+      <textarea id="errText" rows="7" readonly spellcheck="false" style="width:100%"></textarea>
+      <div class="row-actions" style="justify-content:flex-start;flex-wrap:wrap"><button class="btn ghost" type="button" id="errShare">Paylaş (WhatsApp…)</button><button class="btn ghost" type="button" id="errQr">Telefona QR ile gönder</button></div>
+    </div>
     <h3>Gelişmiş</h3>
     <div class="field"><label for="fUa">User-Agent (boş bırakılabilir)</label><input id="fUa" placeholder="Örn. VLC/3.0.20"></div>
     <div class="field" id="proxyField"><label for="fProxy">CORS proxy (yalnız web sürümü)</label><input id="fProxy" placeholder="https://proxy.ornek.com/?url="><p class="hint">Sağlayıcın tarayıcıdan erişime izin vermiyorsa kendi proxy adresini yaz. Windows ve Android sürümünde gerekmez.</p></div>
@@ -1671,20 +1677,21 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GELECEK_CO
     return [body, ''];
   }
 
-  function parse(text) {
-    if (!text) return { channels: [], groups: [], epgUrl: '' };
-    if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
-    var lines = text.split(/\r?\n/);
+  // Parça parça işleyici: büyük listeyi (100 MB+) tek metin olarak bellekte tutmadan satır satır okur.
+  // push(parça) istenildiği kadar çağrılır (parça satır ortasında bitebilir), end() sonucu verir. parse(text) bununla aynı sonucu verir.
+  function createParser() {
     var channels = [];
     var groupSet = Object.create(null);
     var groups = [];
     var epgUrl = '';
     var cur = null;
     var extgrp = '';
+    var tail = '';
+    var first = true;
 
-    for (var i = 0; i < lines.length; i++) {
-      var line = lines[i].trim();
-      if (!line) continue;
+    function line1(raw) {
+      var line = raw.trim();
+      if (!line) return;
 
       if (line.charCodeAt(0) === 35) { // '#'
         var up = line.slice(0, 12).toUpperCase();
@@ -1715,7 +1722,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GELECEK_CO
           if (k === 'http-user-agent') cur.ua = v;
           else if (k === 'http-referrer') cur.referrer = v;
         }
-        continue;
+        return;
       }
 
       // URL line
@@ -1744,7 +1751,27 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GELECEK_CO
       cur = null;
       extgrp = '';
     }
-    return { channels: channels, groups: groups, epgUrl: epgUrl };
+
+    return {
+      push: function (chunk) {
+        if (!chunk) return this;
+        if (first) { first = false; if (chunk.charCodeAt(0) === 0xfeff) chunk = chunk.slice(1); }
+        var lines = (tail ? tail + chunk : chunk).split(/\r?\n/);
+        tail = lines.pop();   // son satır henüz bitmemiş olabilir
+        for (var i = 0; i < lines.length; i++) line1(lines[i]);
+        return this;
+      },
+      count: function () { return channels.length; },
+      end: function () {
+        if (tail) { var t = tail; tail = ''; line1(t); }
+        return { channels: channels, groups: groups, epgUrl: epgUrl };
+      }
+    };
+  }
+
+  function parse(text) {
+    if (!text) return { channels: [], groups: [], epgUrl: '' };
+    return createParser().push(text).end();
   }
 
   // İçerik türü: live (canlı) · movie (film) · episode (dizi bölümü) · series (Xtream dizi kaydı)
@@ -1922,7 +1949,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = GELECEK_CO
     return out.sort(function (a, b) { return a.season - b.season || a.ep - b.ep; });
   }
 
-  var api = { parse: parse, stripSeason: stripSeason, seriesKey: seriesKey, xtreamEpisodes: xtreamEpisodes, streamType: streamType, hashKey: hashKey, xtreamCreds: xtreamCreds, xtreamToM3U: xtreamToM3U };
+  var api = { parse: parse, createParser: createParser, stripSeason: stripSeason, seriesKey: seriesKey, xtreamEpisodes: xtreamEpisodes, streamType: streamType, hashKey: hashKey, xtreamCreds: xtreamCreds, xtreamToM3U: xtreamToM3U };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.M3U = api;
 })(this);
@@ -1936,6 +1963,16 @@ var NATIVE = window.IPTVNative || null;           // Android (WebView bridge)
 var DESKTOP = window.desktop || null;             // Electron preload
 var TIZEN = window.TizenPlayer || null;           // Samsung TV (tizen.js: AVPlay oynatıcı)
 var PLATFORM = NATIVE ? 'android' : TIZEN ? 'tizen' : DESKTOP ? 'desktop' : 'web';
+// Android: büyük listeyi dosyaya indirip parça parça işleme (Java ve JS belleğinde tek parça metin yok); kumandalı cihaz = Android TV / kutu
+var NFILE = !!(NATIVE && NATIVE.fetchFile && NATIVE.nextChunk && NATIVE.openFile);
+var TVKB = !!(NATIVE && NATIVE.isTv && (function () { try { return NATIVE.isTv(); } catch (e) { return false; } })());
+var REMOTE = false;   // dokunmatik görünen ama kumandayla kullanılan kutular (ok tuşu görülünce açılır, dokunuşla kapanır)
+function tvOn() { return TVKB || REMOTE; }
+var NLOW = !!(NATIVE && NATIVE.lowMem && (function () { try { return NATIVE.lowMem(); } catch (e) { return false; } })());
+var NHALF = ''; if (NFILE) { try { NHALF = NATIVE.halfLoaded() || ''; if (NHALF) NATIVE.markLoading(''); } catch (e) {} }   // önceki açılışta liste yüklenirken uygulama kapandıysa: aynı listeyi bir kez kendiliğinden yükleme
+// Ağ / bağlantı hataları (geçici) sonraki açılışta uyarı çıkarmaz; bellek ve beklenmedik hatalar çıkarır
+function nNetErr(m) { return /Sunucu|ulaşılamadı|bağlan|yanıt vermedi|internet|bulunamadı|Yönlendirme|boş yanıt/i.test(String(m || '')); }
+function nLog(baslik, ayrinti, goster) { try { if (NATIVE && NATIVE.logError) NATIVE.logError(String(baslik), String(ayrinti || ''), !!goster); } catch (e) {} }
 document.documentElement.classList.add('is-' + PLATFORM);
 if (TIZEN) document.documentElement.classList.add('is-android');   // TV düzeni: liste tam ekran, yayın ayrı oynatıcıda
 
@@ -1946,8 +1983,38 @@ window.__iptvNativeDone = function (id, ok) {     // called by Android when a fe
   ok ? p.resolve(body) : p.reject(new Error(body || 'Bağlantı hatası'));
 };
 
+// Android: indirme dosyaya yapılır, JS'e ~1 MB'lık parçalarla verilir (Java tarafında dev metin ve çifte kopya oluşmaz)
+function nDownload(url, listId) {
+  return new Promise(function (resolve, reject) {
+    var id = ++reqSeq; pending[id] = { resolve: resolve, reject: reject };
+    try { NATIVE.fetchFile(String(id), url, settings.ua || '', listId); } catch (e) { delete pending[id]; reject(e); }
+  });
+}
+function nFetchStr(url) {
+  var lid = 'tmp' + (++reqSeq);
+  return nDownload(url, lid).then(function () {
+    if (!NATIVE.openFile(lid, 'new')) throw new Error('İndirilen dosya açılamadı');
+    var parts = [], c;
+    try { while ((c = NATIVE.nextChunk(lid, 'new'))) parts.push(c); } finally { try { NATIVE.closeFile(lid, 'new'); NATIVE.discardNew(lid); } catch (e) {} }
+    return parts.join('');
+  }, function (e) { try { NATIVE.discardNew(lid); } catch (x) {} throw e; });
+}
+// Dosyadaki listeyi parça parça işler (aralarda arayüze nefes aldırır); sonuç M3U.parse ile aynı biçimde
+function nParse(listId, which, prog) {
+  return new Promise(function (resolve, reject) {
+    if (!NATIVE.openFile(listId, which)) return reject(new Error('Liste dosyası açılamadı'));
+    var P = M3U.createParser();
+    (function step() {
+      var c;
+      try { c = NATIVE.nextChunk(listId, which); if (c) P.push(c); } catch (e) { try { NATIVE.closeFile(listId, which); } catch (x) {} return reject(e); }
+      if (c) { if (prog) { try { prog(P.count()); } catch (e) {} } setTimeout(step, 0); }
+      else { try { NATIVE.closeFile(listId, which); resolve(P.end()); } catch (e) { reject(e); } }
+    })();
+  });
+}
 function fetchText(url) {
   var ua = settings.ua || '';
+  if (NFILE) return nFetchStr(url);
   if (NATIVE) return new Promise(function (resolve, reject) {
     var id = ++reqSeq; pending[id] = { resolve: resolve, reject: reject };
     NATIVE.fetchText(String(id), url, ua);
@@ -2035,13 +2102,54 @@ function parsedPut(id, d) {
 function parsedGet(id) {
   return new Promise(function (res) {
     if (!idb || !PARSED_ON) return res(null);
-    try { var q = idb.transaction('lists').objectStore('lists').get(id + '#p'); q.onsuccess = function () { var r = q.result; res(r && r.v === PARSED_V && r.channels ? r : null); }; q.onerror = function () { res(null); }; }
+    try {
+      var q = idb.transaction('lists').objectStore('lists').get(id + '#p');
+      q.onsuccess = function () {
+        var r = q.result;
+        if (!r || r.v !== PARSED_V) return res(null);
+        if (r.channels) return res(r);
+        if (!r.n) return res(null);
+        // parça parça yazılmış kayıt (Android): parçalar sırayla okunur
+        var all = [], i = 0;
+        (function next() {
+          if (i >= r.n) return res({ v: r.v, at: r.at, channels: all, groups: r.groups, epgUrl: r.epgUrl });
+          var g;
+          try { g = idb.transaction('lists').objectStore('lists').get(id + '#p' + i); } catch (e) { return res(null); }
+          g.onsuccess = function () { var a = g.result; if (!a) return res(null); for (var j = 0; j < a.length; j++) all.push(a[j]); i++; setTimeout(next, 0); };
+          g.onerror = function () { res(null); };
+        })();
+      };
+      q.onerror = function () { res(null); };
+    }
     catch (e) { res(null); }
+  });
+}
+// Android: büyük listeyi tek seferde kopyalamak bellek patlatır; 5000'lik parçalar ayrı işlemlerle yazılır, "meta" kayıt en son
+var PCH = 5000, parsedSeq = 0;
+function parsedPutN(id, d) {
+  return new Promise(function (done) {
+    if (!idb || !PARSED_ON) return done();
+    var chs = d.channels, n = Math.ceil(chs.length / PCH), my = ++parsedSeq;
+    function put(key, val, next) {
+      try { var tx = idb.transaction('lists', 'readwrite'); tx.objectStore('lists').put(val, key); tx.oncomplete = next; tx.onerror = tx.onabort = function () { done(); }; }
+      catch (e) { done(); }
+    }
+    try { idb.transaction('lists', 'readwrite').objectStore('lists').delete(id + '#p'); } catch (e) {}
+    (function step(i) {
+      if (my !== parsedSeq) return done();
+      if (i >= n) return put(id + '#p', { v: PARSED_V, at: Date.now(), n: n, groups: d.groups, epgUrl: d.epgUrl || '' }, done);
+      put(id + '#p' + i, chs.slice(i * PCH, (i + 1) * PCH), function () { setTimeout(function () { step(i + 1); }, 0); });
+    })(0);
   });
 }
 function cacheDel(id) { if (idb) { try { idb.transaction('lists', 'readwrite').objectStore('lists').delete(id + '#p'); } catch (e) {} }
   cacheDel0(id); }
-function cacheDel0(id) { if (!idb) return; try { idb.transaction('lists', 'readwrite').objectStore('lists').delete(id); } catch (e) {} }
+function cacheDel0(id) {
+  if (NFILE) { try { NATIVE.dropList(id); } catch (e) {} }
+  if (!idb) return;
+  try { idb.transaction('lists', 'readwrite').objectStore('lists').delete(id); } catch (e) {}
+  try { idb.transaction('lists', 'readwrite').objectStore('lists').delete(IDBKeyRange.bound(id + '#p', id + '#p\uffff')); } catch (e) {}   // parça parça işlenmiş kayıtlar
+}
 
 /* ================= state ================= */
 var DEMO_ID = 'demo';
@@ -2110,9 +2218,74 @@ function applyData() {
 }
 
 var listLoading = false;
+/* ---------- Android: büyük liste (M3U linki) dosyaya iner, parça parça işlenir ---------- */
+var nBusy = null;
+function nApply(d, pl, t0) {
+  data = d;
+  return parsedPutN(pl.id, d).then(function () { applyData(); applyDone(pl, t0); });
+}
+function nParseApply(pl, which, t0, prog) {
+  return nParse(pl.id, which, prog).then(function (d) {
+    if (!d.channels.length) throw new Error('Kanal listesi bulunamadı. Linkin M3U listesi olduğundan emin ol.');
+    return d;
+  }).then(function (d) { return nApply(d, pl, t0); });
+}
+// İndir → işle → doğruysa kalıcı yap. Hata olursa eski kayıtlı liste olduğu gibi kalır.
+function nFetchApply(pl, prog) {
+  var t0 = Date.now();
+  if (NLOW && data.channels.length > 30000) { data = { channels: [], groups: [], epgUrl: '' }; baseIdx = null; applyData(); }   // az bellekli cihazda eski liste ile yenisi aynı anda bellekte durmasın
+  return nDownload(pl.url, pl.id).then(function () {
+    if (!data.channels.length) showListMsg('Liste işleniyor…');
+    return nParse(pl.id, 'new', function (n) { if (!data.channels.length) showListMsg('Liste işleniyor… ' + n + ' kanal'); if (prog) prog(n); });
+  }).then(function (d) {
+    if (!d.channels.length) throw new Error('Kanal listesi bulunamadı. Linkin ya da dosyanın M3U listesi olduğundan emin ol.');
+    NATIVE.keepList(pl.id);
+    return nApply(d, pl, t0);
+  }).catch(function (e) { try { NATIVE.discardNew(pl.id); } catch (x) {} throw e; });
+}
+function nLoad(pl, force) {
+  if (nBusy) { if (force) toast('Liste zaten yükleniyor'); return nBusy; }
+  if (NHALF && NHALF === pl.id && !force) {   // önceki açılışta bu liste yüklenirken uygulama kapanmıştı: döngüye girme
+    NHALF = ''; listLoading = false; renderHome();
+    showListMsg('Önceki açılışta bu liste yüklenirken uygulama kapanmıştı (cihazın belleği yetmemiş olabilir). Listeler penceresinden yenile simgesine bas.');
+    return Promise.resolve();
+  }
+  NHALF = '';
+  var t0 = Date.now(), H12 = 12 * 3600e3;
+  listLoading = !data.channels.length; renderHome();
+  try { NATIVE.markLoading(pl.id); } catch (e) {}
+  nBusy = parsedGet(pl.id).then(function (pc) {
+    if (pc && !force) {
+      data = { channels: pc.channels, groups: pc.groups, epgUrl: pc.epgUrl }; applyData(); applyDone(pl, t0);
+      if (Date.now() - pc.at < H12 || (NLOW && data.channels.length > 30000)) return;
+      return nFetchApply(pl).then(function () { toast('Liste güncellendi · ' + data.channels.length + ' kanal'); }, function () {});
+    }
+    var at = 0; try { at = force ? 0 : NATIVE.listAt(pl.id); } catch (e) {}
+    if (at) {
+      if (!data.channels.length) showListMsg('Liste açılıyor…');
+      return nParseApply(pl, 'm3u', t0, function (n) { if (!data.channels.length) showListMsg('Liste açılıyor… ' + n + ' kanal'); }).then(function () {
+        if (Date.now() - at < H12 || (NLOW && data.channels.length > 30000)) return;
+        return nFetchApply(pl).then(function () { toast('Liste güncellendi · ' + data.channels.length + ' kanal'); }, function () {});
+      });
+    }
+    return cacheGet(pl.id).then(function (c) {   // eski sürümden kalan metin önbelleği
+      if (c && !force) { applyTextTimed(c.text, pl); if (Date.now() - c.at < H12) return; }
+      else if (!c) showListMsg('Liste indiriliyor…');
+      return nFetchApply(pl).then(function () { if (c) toast('Liste güncellendi · ' + data.channels.length + ' kanal'); });
+    });
+  }).catch(function (e) {
+    listLoading = false; renderHome();
+    nLog('Liste yüklenemedi', (pl.name || '') + ': ' + (e && e.message), !nNetErr(e && e.message));
+    if (!data.channels.length) showListMsg('Liste yüklenemedi: ' + (e && e.message));
+    else toast(force ? 'Güncellenemedi: ' + (e && e.message) : 'Güncellenemedi, kayıtlı liste gösteriliyor');
+  }).then(function () { nBusy = null; try { NATIVE.markLoading(''); } catch (e) {} });
+  return nBusy;
+}
+
 function loadPlaylist(force) {
   var pl = activePl();
   if (pl.id === DEMO_ID) { applyText(DEMO_M3U); if (TIZEN) setTimeout(tvResume, 300); return Promise.resolve(); }
+  if (NFILE && plType(pl) === 'm3u') return nLoad(pl, force);
   // büyük listede (TV'de) okuyup işlemek birkaç saniye sürer: o arada ana sayfa son bilinen sayılarla "yükleniyor" gösterir
   listLoading = !data.channels.length; renderHome();
   return parsedGet(pl.id).then(function (pc) {
@@ -4664,7 +4837,7 @@ function startEdit(id) {
   $('formTitle').textContent = 'Listeyi düzenle'; $('fSubmit').textContent = 'Kaydet ve yükle'; $('fCancel').hidden = false;
   renderPlRows();
   $('formTitle').scrollIntoView({ block: 'start', behavior: 'smooth' });
-  if (!TIZEN) $('fName').focus();
+  if (tvOn()) tvFocusModal(); else if (!TIZEN) $('fName').focus();
 }
 function readFile(f) {
   return new Promise(function (res, rej) {
@@ -4695,7 +4868,9 @@ function openModal() {
   else if (NATIVE && NATIVE.appVersionName) { try { $('appVer').textContent = 'Gelecek IPTV ' + NATIVE.appVersionName(); } catch (e) {} }
   else if (TIZEN && window.__tvVer) $('appVer').textContent = 'Gelecek IPTV ' + window.__tvVer + ' · Samsung TV (kendiliğinden güncellenir)' + (window.__bootMs ? ' · açılış ' + (window.__bootMs / 1000).toFixed(1) + ' sn (liste işleme ' + (window.__parseMs / 1000).toFixed(1) + ' sn)' : '');
   else $('appVer').textContent = 'Gelecek IPTV (web)';
-  resetForm(); renderAdultHint(); subFormFill(); $('fUa').value = settings.ua || ''; $('fOsKey').value = settings.osKey || ''; $('osKeyField').hidden = !MEDIA; $('fProxy').value = settings.proxy || ''; $('proxyField').hidden = PLATFORM !== 'web'; $('modal').hidden = false; if (TIZEN) { var tb = document.querySelector('[data-src][aria-selected="true"]'); if (tb) tb.focus(); } else $('fName').focus(); }
+  resetForm(); renderAdultHint(); subFormFill(); $('fUa').value = settings.ua || ''; $('fOsKey').value = settings.osKey || ''; $('osKeyField').hidden = !MEDIA; $('fProxy').value = settings.proxy || ''; $('proxyField').hidden = PLATFORM !== 'web'; $('modal').hidden = false; errBoxFill(); if (tvOn()) tvFocusModal(); else if (TIZEN) { var tb = document.querySelector('[data-src][aria-selected="true"]'); if (tb) tb.focus(); } else $('fName').focus(); }
+// Android TV: pencere açılınca odak yazı kutusuna değil, ilk liste satırına (yoksa seçili ekleme sekmesine) gelir; klavye açılmaz
+function tvFocusModal() { var r = document.querySelector('#plRows .pl-pick[aria-current="true"]') || document.querySelector('#plRows button') || document.querySelector('#srcTabs [aria-selected="true"]'); if (r) r.focus(); }
 function closeModal() {
   settings.ua = $('fUa').value.trim(); settings.proxy = $('fProxy').value.trim(); settings.osKey = $('fOsKey').value.trim(); lsSet('settings', settings);
   editId = null; $('modal').hidden = true; listEl.focus();
@@ -4833,7 +5008,7 @@ $('addForm').addEventListener('submit', function (e) {
   if (t === 'm3u') {
     pl.url = $('fUrl').value.trim();
     if (!/^https?:\/\/\S+/i.test(pl.url)) return formError('Geçerli bir link yaz (http:// ya da https:// ile başlamalı).', $('fUrl'));
-    job = fetchText(pl.url).then(checkM3U);
+    job = NFILE ? null : fetchText(pl.url).then(checkM3U);
   } else if (t === 'xtream') {
     fillFromLink();
     var c = M3U.xtreamCreds($('fServer').value);
@@ -4853,6 +5028,7 @@ $('addForm').addEventListener('submit', function (e) {
   $('fErr').hidden = true;
   var btn = $('fSubmit'), label = btn.textContent;
   btn.disabled = true; btn.textContent = t === 'xtream' ? 'Hesap kontrol ediliyor…' : 'Yükleniyor…';
+  if (NFILE && t === 'm3u') return nAddM3u(pl, old, btn, label);   // Android: kayıt önce, indirme dosyaya, işleme parça parça
   (job || Promise.resolve(null)).then(function (text) {
     if (text != null) {
       var parsed = M3U.parse(text);
@@ -4870,6 +5046,34 @@ $('addForm').addEventListener('submit', function (e) {
     formError('Yüklenemedi: ' + ex.message + (PLATFORM === 'web' && t !== 'file' ? ' (Tarayıcı engeli olabilir; CORS proxy ekle ya da Windows/Android sürümünü kullan.)' : ''));
   }).then(function () { btn.disabled = false; btn.textContent = label; });
 });
+// Android: liste kaydı yüklemeden ÖNCE yapılır (yükleme sırasında bir sorun olsa da liste silinmez); indirilen dosya doğrulanınca kalıcı olur
+function nAddM3u(pl, old, btn, label) {
+  var before = playlists, t0 = Date.now();
+  if (!old) { playlists = playlists.filter(function (x) { return x.id !== DEMO_ID; }).concat([pl]); secSet('playlists', playlists); }
+  try { NATIVE.markLoading(pl.id); } catch (e) {}
+  btn.textContent = 'İndiriliyor…';
+  nBusy = nDownload(pl.url, pl.id).then(function () {
+    btn.textContent = 'İşleniyor…';
+    return nParse(pl.id, 'new', function (n) { btn.textContent = 'İşleniyor… ' + n + ' kanal'; });
+  }).then(function (d) {
+    if (!d.channels.length) throw new Error('Kanal listesi bulunamadı. Linkin ya da dosyanın M3U listesi olduğundan emin ol.');
+    NATIVE.keepList(pl.id);
+    if (old) playlists = playlists.map(function (x) { return x.id === pl.id ? pl : x; });
+    secSet('playlists', playlists);
+    activeId = pl.id; lsSet('active', pl.id);
+    group = '__all'; query = ''; $('q').value = '';
+    btn.textContent = 'Kaydediliyor…';
+    return nApply(d, pl, t0).then(function () {
+      toast((old ? 'Liste güncellendi · ' : '') + data.channels.length + ' kanal yüklendi');
+      resetForm(); closeModal();
+    });
+  }).catch(function (ex) {
+    try { NATIVE.discardNew(pl.id); } catch (x) {}
+    if (!old) { playlists = before; secSet('playlists', playlists); }   // indirilemeyen yeni liste kayıt olarak kalmaz (çökme olsaydı kalırdı)
+    nLog('Liste eklenemedi', (pl.name || '') + ': ' + (ex && ex.message), !nNetErr(ex && ex.message));
+    formError('Yüklenemedi: ' + (ex && ex.message));
+  }).then(function () { nBusy = null; try { NATIVE.markLoading(''); } catch (e) {} btn.disabled = false; btn.textContent = label; });
+}
 $('plSelect').onchange = function () { activeId = this.value; lsSet('active', activeId); group = '__all'; query = ''; $('q').value = ''; loadPlaylist(); };
 
 /* ================= controls & keys ================= */
@@ -5062,7 +5266,7 @@ function renderShareRow() {
 $('btnShareApp').onclick = openAppShare;
 $('btnShareList').onclick = function () { var ok = shareablePls(), a = ok.find(function (p) { return p.id === activeId; }) || ok[0]; if (a) openShare(a.id); };
 function shareBuild() {
-  if (shareMode === 'app' || shareMode === 'sync') return;
+  if (shareMode === 'app' || shareMode === 'sync' || shareMode === 'err') return;
   var my = ++shareSeq, pin = $('shareLock').checked ? $('sharePin').value : '';
   if ($('shareLock').checked && !/^\d{4}$/.test(pin)) { shareLinkNow = ''; $('shareLink').value = 'Kilit için 4 rakam yaz…'; $('shareQr').innerHTML = ''; return; }
   encShare(shareObj(sharePl), pin).then(function (code) {
@@ -5132,11 +5336,39 @@ $('btnSyncOut').onclick = function () {
   });
 };
 function shareMsg() {
+  if (shareMode === 'err') return shareErrText;
   if (shareMode === 'sync') return 'Gelecek IPTV eşitleme (favoriler ve izleme geçmişi). Öbür cihazda aç:\n' + shareLinkNow;
   if (shareMode === 'app') return 'Gelecek IPTV (Windows, Android, Android TV için IPTV oynatıcı). Buradan indir:\n' + shareLinkNow;
   return 'Gelecek IPTV listesi: ' + sharePl.name + '\nTıkla, program açılıp listeyi ekler (kurulu değilse indirme sayfası açılır):\n' + shareLinkNow +
     ($('shareLock').checked ? '\nKilit kodunu sana ayrıca söyleyeceğim.' : '');
 }
+/* ---------- Android: son hata kaydı (cihaz, Android, WebView, bellek, hata metni) ---------- */
+function errReport() { try { return (NATIVE.lastReport() || '').trim() || ('Hata kaydı yok.\n' + (NATIVE.deviceInfo ? NATIVE.deviceInfo() : '')); } catch (e) { return ''; } }
+function errBoxFill() {
+  var on = !!(NATIVE && NATIVE.lastReport); $('errBox').hidden = !on; if (!on) return;
+  $('errText').value = errReport();
+  $('errHint').textContent = 'Uygulama çökerse ya da bir hata olursa burada görünür. Paylaş düğmesiyle WhatsApp\'a gönderirsen sorunu birlikte çözeriz.';
+}
+$('errShare').onclick = function () {
+  var t = errReport(); if (!t) return;
+  try { if (NATIVE.reportSeen) NATIVE.reportSeen(); } catch (e) {}
+  if (NATIVE && NATIVE.shareText) { try { NATIVE.shareText('Gelecek IPTV hata kaydı\n\n' + t); return; } catch (e) {} }
+  openOut('https://wa.me/?text=' + encodeURIComponent('Gelecek IPTV hata kaydı\n\n' + t));
+};
+// TV'de WhatsApp olmayabilir: telefonla QR'ı okut, WhatsApp hazır mesajla açılır
+$('errQr').onclick = function () {
+  var t = errReport(); if (!t) return;
+  var head = 'Gelecek IPTV hata kaydı\n\n', body = t, url = '';
+  for (var i = 0; i < 40; i++) { url = 'https://wa.me/?text=' + encodeURIComponent(head + body); if (url.length <= 1700 || body.length < 200) break; body = body.slice(0, Math.floor(body.length * 0.85)); }
+  shareMode = 'err'; sharePl = null; shareLinkNow = url; shareErrText = head + t;
+  $('shareTitle').textContent = 'Hata kaydını telefondan gönder';
+  $('shareHint').textContent = 'Telefonun kamerasıyla QR kodu okut: WhatsApp hata kaydı yazılı olarak açılır, kişiyi seçip gönder.' + (body.length < t.length ? ' (QR\'a sığması için kayıt kısaltıldı; tamamı için Paylaş düğmesini kullan.)' : '');
+  $('shareLock').checked = false; $('shareLock').parentNode.hidden = true; $('sharePinF').hidden = true;
+  $('shareWa').textContent = NATIVE && NATIVE.shareText ? 'Gönder (WhatsApp…)' : 'WhatsApp';
+  $('shareLink').value = t; qrInto($('shareQr'), url);
+  $('shareDlg').hidden = false; $('shareCopy').focus();
+};
+var shareErrText = '';
 $('shareLock').onchange = function () { $('sharePinF').hidden = !this.checked; if (this.checked) $('sharePin').focus(); shareBuild(); };
 $('sharePin').oninput = function () { this.value = this.value.replace(/\D/g, '').slice(0, 4); shareBuild(); };
 $('shareClose').onclick = function () { $('shareDlg').hidden = true; shareLinkNow = ''; $('shareLink').value = ''; };
@@ -5164,7 +5396,7 @@ function bayiOpen() {
   $('bayiTitle').textContent = BAYI ? 'Bayi modu açık' : 'Bayi girişi';
   $('bayiMsg').textContent = BAYI ? 'Bu cihazda paylaşma düğmeleri görünüyor. Kapatırsan düğmeler gizlenir; yeniden açmak için kodu tekrar girersin.' : 'Paylaşma düğmeleri yalnızca bayi kodu girilen cihazda görünür.';
   $('bayiYes').textContent = BAYI ? 'Bayi modunu kapat' : 'Aç';
-  $('bayiDlg').hidden = false; (BAYI ? $('bayiYes') : $('bayiCode')).focus();
+  $('bayiDlg').hidden = false; (BAYI || tvOn() ? $('bayiYes') : $('bayiCode')).focus();
 }
 $('appVer').addEventListener('click', bayiTap);
 $('appVer').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); bayiOpen(); } });
@@ -5201,7 +5433,7 @@ function importShare(text, fromOutside) {
   var locked = code.charAt(1) === '2';
   $('impPinF').hidden = !locked;
   $('impTitle').textContent = 'Liste eklensin mi?';
-  if (locked) { $('impMsg').textContent = 'Bu bağlantı kilitli. Gönderen kişinin söylediği 4 rakamı yaz.'; $('impDlg').hidden = false; $('impPin').focus(); return; }
+  if (locked) { $('impMsg').textContent = 'Bu bağlantı kilitli. Gönderen kişinin söylediği 4 rakamı yaz.'; $('impDlg').hidden = false; (tvOn() ? $('impYes') : $('impPin')).focus(); return; }
   decShare(code).then(impShow, function () { impCode = null; toast('Bağlantı bozuk ya da eksik kopyalanmış.'); });
 }
 var impObj = null;
@@ -5695,6 +5927,132 @@ window.__iptvBackKey = function () {
   return uiBack();
 };
 
+/* ================= Android TV: yazı kutusu / ekran klavyesi =================
+   Samsung sürümündeki (tizen.js) mantığın aynısı: kutunun üstüne gelmek klavye açmaz; klavye yalnız o kutudayken Tamam'a basınca açılır.
+   Geri tuşu önce klavyeyi kapatır (pencereyi değil), ikinci basış pencereyi kapatır. Klavye kapanınca odak aynı kutuda kalır, oklarla ilerlenir.
+   Yerel taraf (TvWebView) kumandalı cihazda klavyeyi kapalı tutar; yalnız NATIVE.keyboard(true) ile açılır. Eski WebView'larda da çalışır (yalnız temel DOM). */
+var TVTYPING = null, TVIME = false;
+function tvIsText(t) { return !!t && ((t.tagName === 'INPUT' && !/^(checkbox|radio|file|range|button|submit|color)$/i.test(t.type || '')) || t.tagName === 'TEXTAREA'); }
+function tvKeyboard(on) { try { if (NATIVE && NATIVE.keyboard) NATIVE.keyboard(!!on); } catch (e) {} }
+function tvStartTyping(t) {
+  if (!t) return;
+  try { t.blur(); } catch (x) {}
+  t._kbRO = false; t.readOnly = false; TVTYPING = t;
+  tvKeyboard(true);
+  setTimeout(function () {
+    try { t.focus(); var n = (t.value || '').length; t.setSelectionRange(n, n); } catch (x) {}
+  }, 30);
+}
+function tvStopTyping() {
+  var t = TVTYPING; TVTYPING = null;
+  if (t) { t.readOnly = true; t._kbRO = true; }   // odak aynı kutuda kalır, yalnız yazma kapanır
+  tvKeyboard(false);
+}
+if (NATIVE) (function () {
+  var KEY = { 37: 'l', 38: 'u', 39: 'r', 40: 'd' };
+  var FOC = 'button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea, a[href], [tabindex]:not([tabindex="-1"])';
+  function topModal() {
+    var mods = [].filter.call(document.querySelectorAll('.modal'), function (m) { return !m.hidden && m.getClientRects().length > 0; });
+    return mods.length ? mods[mods.length - 1] : null;
+  }
+  function focusables(root) {
+    return [].filter.call(root.querySelectorAll(FOC), function (x) { var r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !x.closest('[hidden]'); });
+  }
+  // dir: u d l r — ekrandaki konuma göre o yöndeki en yakın öğe
+  function move(from, dir, root) {
+    var L = focusables(root); if (!L.length) return false;
+    if (!from || L.indexOf(from) < 0) { L[0].focus(); return true; }
+    var fr = from.getBoundingClientRect(), fx = fr.left + fr.width / 2, fy = fr.top + fr.height / 2, best = null, bd = 1e9;
+    for (var j = 0; j < L.length; j++) {
+      if (L[j] === from) continue;
+      var r = L[j].getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, main, side, ctr;
+      if (dir === 'd') { main = r.top - fr.bottom + 4; ctr = y - fy; side = Math.min(Math.abs(x - fx), Math.abs(r.left - fr.left)); }
+      else if (dir === 'u') { main = fr.top - r.bottom + 4; ctr = fy - y; side = Math.min(Math.abs(x - fx), Math.abs(r.left - fr.left)); }
+      else if (dir === 'r') { main = r.left - fr.right + 4; ctr = x - fx; side = Math.abs(y - fy); }
+      else { main = fr.left - r.right + 4; ctr = fx - x; side = Math.abs(y - fy); }
+      if (main < 0) { if (ctr > 8) main = 0; else continue; }   // kenarlar az çakışsa da (geniş yazı + düğme yan yana) merkezi ilerideyse aday
+      var d = main + ctr * 0.01 + side * 2;
+      if (d < bd) { bd = d; best = L[j]; }
+    }
+    if (!best) return false;
+    best.focus(); if (best.scrollIntoView) best.scrollIntoView({ block: 'nearest' });
+    return true;
+  }
+  window.__tvMove = move;
+  // yazı kutusuna gelince: salt okunur odak (klavye yok). Kutudan çıkınca eski haline döner.
+  // Kumanda mı dokunmatik mi: ok tuşu görülürse kumanda kipi, ekrana dokunulursa telefon kipi (TV gibi bildirmeyen kutular için)
+  window.addEventListener('keydown', function (e) {
+    if (TVKB || REMOTE || !KEY[e.keyCode] || e.isComposing) return;
+    var a = document.activeElement; if (tvIsText(a) && !a.readOnly) return;   // telefonda yazarken imleç oku sayılmaz
+    REMOTE = true; try { if (NATIVE.imeGate) NATIVE.imeGate(true); } catch (x) {}
+  }, true);
+  window.addEventListener('pointerdown', function (e) {
+    if (TVKB || !REMOTE || e.pointerType !== 'touch') return;
+    REMOTE = false; if (TVTYPING) { TVTYPING.readOnly = false; TVTYPING = null; }
+    try { if (NATIVE.imeGate) NATIVE.imeGate(false); } catch (x) {}
+  }, true);
+  document.addEventListener('focusin', function (e) {
+    if (!tvOn()) return;
+    var t = e.target; if (!tvIsText(t) || t === TVTYPING || t.readOnly) return;
+    t._kbRO = true; t.readOnly = true;
+  }, true);
+  document.addEventListener('focusout', function (e) {
+    var t = e.target; if (!tvIsText(t)) return;
+    if (t._kbRO) { t.readOnly = false; t._kbRO = false; }
+    if (t === TVTYPING) { TVTYPING = null; tvKeyboard(false); }
+  }, true);
+  document.addEventListener('click', function (e) { var t = e.target; if (tvOn() && tvIsText(t) && t._kbRO) tvStartTyping(t); }, true);   // fare / dokunma ile tıklanınca yazılır
+  window.addEventListener('keydown', function (e) {
+    if (!tvOn()) return;
+    var t = e.target, k = e.keyCode, key = e.key;
+    if (!tvIsText(t) && !(t && t.tagName === 'SELECT')) return;
+    var enter = k === 13 || key === 'Enter';
+    if (t._kbRO && enter) { e.preventDefault(); e.stopImmediatePropagation(); tvStartTyping(t); return; }   // Tamam: klavye şimdi açılır
+    if (t === TVTYPING && enter) { tvStopTyping(); if (t.form && t.form.id === 'addForm') e.preventDefault(); return; }   // klavyedeki Bitti/Enter: klavye kapanır; ekleme formu yarım gönderilmez, öbür olay (ara…) devam eder
+    if ((k === 27 || key === 'Escape') && t === TVTYPING) { e.preventDefault(); e.stopImmediatePropagation(); tvStopTyping(); return; }
+    var dir = KEY[k]; if (!dir) return;
+    var tag = t.tagName;
+    // ana sayfadaki arama kutusu: satır sırasıyla gezin
+    if (window.__homeNav && t.closest && t.closest('#home') && (dir === 'u' || dir === 'd' || ((dir === 'l' || dir === 'r') && (tag === 'SELECT' || t._kbRO)))) {
+      e.preventDefault(); e.stopImmediatePropagation(); window.__homeNav(t, { l: 'ArrowLeft', u: 'ArrowUp', r: 'ArrowRight', d: 'ArrowDown' }[dir]); return;
+    }
+    var root = topModal();
+    if (!root || !root.contains(t)) return;   // pencere dışındaki kutularda (liste araması) sayfanın kendi okları çalışır; yedek gezinti aşağıda
+    if (dir === 'u' || dir === 'd') { e.preventDefault(); e.stopImmediatePropagation(); if (t === TVTYPING) tvStopTyping(); move(t, dir, root); return; }
+    if (tag === 'SELECT' || t._kbRO) { if (move(t, dir, root)) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
+    // yazıyorken: imleç yazının başında ◀ / sonunda ▶ ise yandaki öğeye geç
+    var a = 0, z = 0, n = (t.value || '').length;
+    try { a = t.selectionStart; z = t.selectionEnd; } catch (x) { a = z = dir === 'l' ? 0 : n; }
+    if (a == null) { a = z = dir === 'l' ? 0 : n; }
+    if ((dir === 'l' && a === 0 && z === 0) || (dir === 'r' && a === n && z === n)) { if (t === TVTYPING) tvStopTyping(); if (move(t, dir, root)) { e.preventDefault(); e.stopImmediatePropagation(); } }
+  }, true);
+  // Açık pencerede (Listeler, +18, paylaş…) ok tuşları her düğmeye, sekmeye ve kutuya gider; sayfa tuşu kullanmadıysa
+  window.addEventListener('keydown', function (e) {
+    if (!tvOn() || e.defaultPrevented || !KEY[e.keyCode]) return;
+    var t = document.activeElement, tag = t && t.tagName;
+    if (t && t === TVTYPING) return;
+    var root = topModal();
+    if (!root) {   // pencere yok: sayfa kullanmadıysa, salt okunur yazı kutusundan ok tuşuyla yandaki / alttaki öğeye geç
+      if (t && tvIsText(t) && t._kbRO && move(t, KEY[e.keyCode], document)) e.preventDefault();
+      return;
+    }
+    if (move(t && t !== document.body && root.contains(t) ? t : null, KEY[e.keyCode], root)) e.preventDefault();
+  });
+  // Klavye açık/kapalı bilgisi (yerel taraf bildirir): klavye kendi Geri tuşuyla kapandıysa yazma durumu da biter, sonraki Geri pencereyi kapatır
+  window.__iptvIme = function (vis) { TVIME = !!vis; if (!vis && TVTYPING) tvStopTyping(); };
+  var oldBack = window.__iptvBackKey;
+  window.__iptvBackKey = function () {
+    if (TVTYPING) { tvStopTyping(); return true; }   // 1. Geri: klavye kapanır (pencere kapanmaz)
+    return oldBack();
+  };
+})();
+// Android: sayfa hataları kayda geçer (Ayarlar > Son hata kaydı)
+if (NATIVE && NATIVE.logError) {
+  var nErrN = 0;
+  window.addEventListener('error', function (e) { if (++nErrN > 30) return; nLog('Sayfa hatası', (e.message || '') + ' (' + String(e.filename || '').split('/').pop() + ':' + (e.lineno || 0) + ')', false); });
+  window.addEventListener('unhandledrejection', function (e) { if (++nErrN > 30) return; nLog('Söz hatası', String((e.reason && (e.reason.message || e.reason)) || ''), false); });
+}
+
 /* ================= boot ================= */
 /* ---------- +18 şifresi ---------- */
 var PIN = lsGet('adultPin', null);   // { salt, h, rh } — h: şifre, rh: kurtarma kodu (tuzlu SHA-256)
@@ -5734,7 +6092,7 @@ function pinDialog(mode, after) {
     pinShow(true, true, 'IPTV hesabının şifresi', 'Yeni +18 şifresi'); $('pinOk').textContent = 'Sıfırla';
   }
   $('pinDlg').hidden = false;
-  setTimeout(function () { (mode === 'create' ? $('pin2') : $('pin1')).focus(); }, 30);
+  setTimeout(function () { (tvOn() ? $('pinOk') : mode === 'create' ? $('pin2') : $('pin1')).focus(); }, 30);
 }
 function pinClose() { $('pinDlg').hidden = true; pinMode = ''; if ($('modal').hidden) listEl.focus(); }
 function pinErr(m) { $('pinErr').textContent = m; $('pinErr').hidden = false; }
