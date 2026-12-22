@@ -1,4 +1,4 @@
-<script>window.__tvBuilt="2.1.59";</script>
+<script>window.__tvBuilt="2.1.60";</script>
 <title>Gelecek IPTV</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -318,6 +318,8 @@ video::cue { font-family: var(--f-body); font-size: 1.15em; color: #fff; backgro
 .seek input { flex: 1; min-width: 60px; accent-color: var(--tally); cursor: pointer; }
 .seek .t { font: 500 12px/1 var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; min-width: 4.2em; text-align: center; }
 .seek .skip { font: 600 12px/1 var(--f-mono); padding: 0 8px; }
+.seek select { flex: 0 0 auto; font: 500 12px/1 var(--f-mono); background: transparent; color: var(--muted); border: 1px solid var(--line, #2a3b52); border-radius: 6px; padding: 4px 4px; }
+@media (max-width: 560px) { .seek select, #btnStart { display: none; } }
 .seek { position: relative; }
 .seek-tip { position: absolute; bottom: calc(100% + 6px); transform: translateX(-50%); pointer-events: none; z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .seek-tip canvas { display: block; width: 192px; height: 108px; border-radius: 6px; border: 2px solid rgba(255,255,255,.85); background: #000; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
@@ -770,6 +772,8 @@ html.is-android body.ui2.tvc .h-acc small { text-align: center; }
         <div class="seek-tip" id="seekTip" hidden><canvas id="seekCv" width="192" height="108" hidden></canvas><span id="seekTipT">0:00</span></div>
         <span class="t" id="tDur">0:00</span>
         <button class="icon-btn skip" id="btnFwd10" type="button" title="10 sn ileri (→) · Shift+→ 1 dk" aria-label="10 saniye ileri">+10</button>
+        <button class="icon-btn skip" id="btnStart" type="button" title="Başa dön (0)" aria-label="Başa dön">⏮</button>
+        <select id="uykuSel" title="Uyku zamanlayıcısı" aria-label="Uyku zamanlayıcısı" style="max-width:96px"><option value="0">😴 Kapalı</option><option value="30">30 dk</option><option value="60">60 dk</option><option value="90">90 dk</option><option value="120">120 dk</option><option value="end">Film bitince</option></select>
       </div>
       <button class="icon-btn fs-only" id="btnFsList" type="button" title="Kanal listesi (C)" aria-label="Kanal listesi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
       <button class="icon-btn" id="btnPrev" title="Önceki kanal (PgUp)" aria-label="Önceki kanal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m18 15-6-6-6 6"/></svg></button>
@@ -838,11 +842,14 @@ html.is-android body.ui2.tvc .h-acc small { text-align: center; }
     <div class="row-actions" style="justify-content:flex-start;flex-wrap:wrap">
       <button class="btn ghost" type="button" id="btnGroupEdit">Grupları düzenle (gizle / sırala)</button>
       <button class="btn ghost" type="button" id="btnPinChange">+18 şifresi</button>
+      <button class="btn ghost" type="button" id="btnResetGen" hidden>+18 sıfırlama kodu üret</button>
     </div>
     <label class="chk" id="lightRow" style="margin-top:10px" hidden><input type="checkbox" id="lightOn"> Wi-Fi'da RAW / 4K kanallar yerine aynı kanalın FHD sürümünü aç (mobil veride her zaman)</label>
     <label class="chk" style="margin-top:10px"><input type="checkbox" id="logosOn"> Kanal logolarını ve film afişlerini göster (TV'de yavaşlatabilir)</label>
     <label class="chk" style="margin-top:10px"><input type="checkbox" id="epgOn"> Canlı kanallarda yayın akışını göster (şimdi ne var, sonra ne var)</label>
     <label class="chk" style="margin-top:10px"><input type="checkbox" id="uiNew"> Yeni görünüm (solda Canlı · Film · Dizi menüsü, sağda yayın)</label>
+    <div class="field" style="margin-top:10px"><label for="idleMin">"Hâlâ izliyor musun?" sorusu (kumandaya hiç basılmazsa)</label><select id="idleMin"><option value="0">Kapalı</option><option value="60">60 dakika sonra</option><option value="90">90 dakika sonra</option><option value="120">120 dakika sonra</option><option value="180">180 dakika sonra</option></select></div>
+    <label class="chk" style="margin-top:10px"><input type="checkbox" id="sleepHome"> Uyku zamanlayıcısı dolunca ana ekrana dön</label>
     <h3>Altyazı</h3>
     <div class="row-actions" style="flex-wrap:wrap;justify-content:flex-start">
       <label class="field" style="min-width:140px"><span>Boyut</span><select id="subSize"><option value="s">Küçük</option><option value="m">Orta</option><option value="l">Büyük</option><option value="xl">Çok büyük</option></select></label>
@@ -1256,7 +1263,7 @@ html.is-android body.ui2.tvc .h-acc small { text-align: center; }
         oncurrentplaytime: function () {},
         onstreamcompleted: function () {
           if (ch !== c) return;
-          if (isVod(c)) { var h = H(); try { h.posSave && h.posSave(c, 0, 0); } catch (e) {} status('Bitti'); }
+          if (isVod(c)) { var h = H(); try { h.posSave && h.posSave(c, 0, 0); h.kposSet && h.kposSet(c, 0); } catch (e) {} lastKeyPos = 0; status('Bitti'); if (sleepEnd) { sleepEnd = false; sleepAt = 0; sleepMin = '0'; toast('Uyku zamanlayıcısı: film bitti'); } }
           else again('Yayın kesildi, yeniden bağlanıyor…');
         },
         onerror: function (e) { if (ch === c) again('Yayın açılamadı (' + e + ')'); },
@@ -1278,7 +1285,9 @@ html.is-android body.ui2.tvc .h-acc small { text-align: center; }
         retry = 0; pickTracks(c);
         var p = isVod(c) && H().posGet && H().posGet(c);
         var go = function () { bufOn = false; clearTimeout(bufT); try { av.play(); } catch (e) {} try { window.__perf && window.__perf.done('av.play (ilk görüntü)'); } catch (e) {} status(''); };
-        if (p && p.t > 15) av.seekTo(Math.floor(p.t * 1000), function () { toast('Kaldığın yerden: ' + fmt(p.t * 1000)); go(); }, go);
+        var seekGo = function (ms) { if (ch !== c) return; if (ms > 0) av.seekTo(Math.floor(ms), function () { toast('Devam: ' + fmt(ms)); go(); }, go); else go(); };
+        if (p && p.t > 15 && askedUrl !== c.url) { askedUrl = c.url; askResume(c, p.t, H().kposGet ? H().kposGet(c) : 0, seekGo); }
+        else if (p && p.t > 15) seekGo(p.t * 1000);
         else go();
         tickT = setInterval(function () { if (open) { updBar(); extTick(); } }, 500);
         loadExt(c);
@@ -1310,6 +1319,65 @@ html.is-android body.ui2.tvc .h-acc small { text-align: center; }
     var c = ch; if (!c || !isVod(c)) return;
     var t = curMs(), d = 0; try { d = av.getDuration() || 0; } catch (e) {}
     if (t > 0 && H().posSave) H().posSave(c, t / 1000, d / 1000);
+    if (lastKeyPos > 15000 && H().kposSet) H().kposSet(c, lastKeyPos / 1000);   // "son kumandaya bastığın yer"
+  }
+
+  /* ---------- kaldığın yerden devam seçimi · "Hâlâ izliyor musun?" · uyku zamanlayıcısı ---------- */
+  var lastKeyAt = Date.now(), lastKeyPos = 0, askedUrl = '', watchT = 0, sleepAt = 0, sleepEnd = false, sleepWarned = false, sleepMin = '0';
+  function userKey() {
+    lastKeyAt = Date.now();
+    if (ch && isVod(ch) && state() === 'PLAYING') lastKeyPos = curMs();
+  }
+  function askResume(c, at, kp, go) {   // at, kp: sn
+    var done = false, once = function (ms) { if (done) return; done = true; clearTimeout(askT); go(ms); };
+    var items = [{ h: c.title || c.name, label: '▶ Kaldığın yerden devam et (' + fmt(at * 1000) + ')', on: true, ar: 1, run: function () { once(at * 1000); } },
+      { h: c.title || c.name, label: '⏮ Baştan başla', ar: 1, run: function () { once(0); } }];
+    if (kp > 15 && Math.abs(kp - at) > 30) items.push({ h: c.title || c.name, label: '🕘 Son kumandaya bastığın yer (' + fmt(kp * 1000) + ')', ar: 1, run: function () { once(kp * 1000); } });
+    menu = { items: items, f: 0, onClose: function () { once(at * 1000); } };   // Geri / 8 sn seçim yok: kaldığı yerden
+    drawMenu(); el.menu.className = 'z-menu z-on'; showOsd(true);
+    clearTimeout(askT); askT = setTimeout(function () { if (menu && menu.onClose) closeMenu(); else once(at * 1000); }, 8000);
+  }
+  var askT = 0;
+  function askBox(title, label1, run1, label2, run2, secs, onTimeout) {
+    var t = 0, fin = function () { clearTimeout(t); };
+    menu = { items: [{ h: title, label: label1, on: true, ar: 1, run: function () { fin(); run1(); } }, { h: title, label: label2, ar: 1, run: function () { fin(); run2(); } }], f: 0, onClose: function () { fin(); run1(); } };
+    drawMenu(); el.menu.className = 'z-menu z-on'; showOsd(true);
+    t = setTimeout(function () { if (menu && menu.onClose) { menu.onClose = null; menu = null; el.menu.className = 'z-menu'; } onTimeout(); }, secs * 1000);
+  }
+  function stopForSleep(why) {
+    if (!open || !ch) return;
+    savePos();
+    if (isVod(ch)) { try { av.pause(); } catch (e) {} status(why); showOsd(true); var h2 = false; try { h2 = localStorage.getItem('tz_sleepHome') === '1'; } catch (e) {} if (h2) close(); }
+    else close();
+  }
+  function sleepSet(v) {
+    sleepWarned = false; sleepEnd = v === 'end'; sleepMin = v; sleepAt = +v ? Date.now() + (+v) * 60000 : 0;
+    toast(v === '0' ? 'Uyku zamanlayıcısı kapalı' : v === 'end' ? 'Film bitince duracak' : v + ' dakika sonra duracak');
+  }
+  function sleepLabel() { return sleepMin === '0' ? 'Kapalı' : sleepMin === 'end' ? 'Film bitince' : sleepMin + ' dk'; }
+  function openSleepMenu() {
+    var items = [['0', 'Kapalı'], ['30', '30 dakika'], ['60', '60 dakika'], ['90', '90 dakika'], ['120', '120 dakika']];
+    if (isVod(ch)) items.push(['end', 'Film bitince']);
+    var home = false; try { home = localStorage.getItem('tz_sleepHome') === '1'; } catch (e) {}
+    var its = items.map(function (x) { return { h: 'Uyku zamanlayıcısı', label: x[1], on: sleepMin === x[0], ar: 1, run: function () { sleepSet(x[0]); } }; });
+    its.push({ h: 'Uyku zamanlayıcısı', label: 'Dolunca ana ekrana dön: ' + (home ? 'Açık' : 'Kapalı'), ar: 1, run: function () { try { localStorage.setItem('tz_sleepHome', home ? '0' : '1'); } catch (e) {} toast('Dolunca ana ekrana dön: ' + (home ? 'kapalı' : 'açık')); } });
+    menu = { items: its, f: Math.max(0, items.map(function (x) { return sleepMin === x[0]; }).indexOf(true)) };
+    drawMenu(); el.menu.className = 'z-menu z-on'; showOsd(true);
+  }
+  function watchTick() {
+    if (!open || !ch || menu) return;
+    var st = state(); if (st !== 'PLAYING') return;
+    var now = Date.now(), im = H().idleMin ? H().idleMin() : 90;
+    if (sleepAt) {
+      if (now >= sleepAt) { sleepAt = 0; sleepMin = '0'; return stopForSleep('Uyku zamanlayıcısı doldu'); }
+      if (!sleepWarned && now >= sleepAt - 60000) {
+        sleepWarned = true;
+        return askBox('Film 1 dakika içinde duracak', 'İptal (devam etsin)', function () { sleepAt = 0; sleepMin = '0'; toast('Uyku zamanlayıcısı iptal edildi'); }, 'Tamam', function () {}, 20, function () {});
+      }
+    }
+    if (im > 0 && now - lastKeyAt >= im * 60000) {
+      askBox('Hâlâ izliyor musun?', 'Devam', function () { lastKeyAt = Date.now(); }, 'Durdur', function () { stopForSleep('Durduruldu'); }, 60, function () { stopForSleep('Cevap gelmedi, durduruldu'); });
+    }
   }
 
   /* ---------- ses ve altyazı ---------- */
@@ -1384,7 +1452,7 @@ html.is-android body.ui2.tvc .h-acc small { text-align: center; }
   }
   function verSwitch(c) {
     if (!c || c.url === ch.url) return;
-    savePos(); list = list.slice(); list[idx] = c; ch = c; retry = 0; clearTimeout(retryT); clearInterval(tickT); stopAv(); el.sub.innerHTML = '';
+    savePos(); askedUrl = c.url; list = list.slice(); list[idx] = c; ch = c; retry = 0; clearTimeout(retryT); clearInterval(tickT); stopAv(); el.sub.innerHTML = '';
     status('Bağlanıyor…'); clearTimeout(zapT2); zapT2 = setTimeout(start, 300);
   }
   var okT = 0, okLong = false;
@@ -1397,6 +1465,8 @@ html.is-android body.ui2.tvc .h-acc small { text-align: center; }
     items.push({ h: 'Altyazı', label: 'Kapalı', on: !tracks.sOn && !extCues, run: function () { extCues = null; setSub(null); if (H().lchSet) H().lchSet(ch, { s: 'off' }); } });
     tracks.S.forEach(function (s) { items.push({ h: 'Altyazı', label: s.label, on: tracks.sOn === s, run: function () { extCues = null; setSub(s); if (H().lchSet) H().lchSet(ch, { s: s.l2 || '#' + s.index }); } }); });
     if (!tracks.A.length) items.unshift({ h: 'Ses', label: 'Bu yayında tek ses var', on: true, run: function () {} });
+    if (isVod(ch)) items.push({ h: 'Oynatma', label: '⏮ Başa dön', ar: 1, run: function () { try { av.seekTo(0, function () {}, function () {}); } catch (e) {} toast('Başa döndü'); } });
+    items.push({ h: 'Oynatma', label: '😴 Uyku zamanlayıcısı: ' + sleepLabel(), ar: 1, run: function () { setTimeout(openSleepMenu, 0); } });
     var fh = H().favHas, fc = ch;
     if (fh) items.push({ h: 'Favori', label: (fh(fc) ? '☆ Favoriden çıkar' : '★ Favoriye ekle') + ' · ' + fc.name, ar: 1, run: function () { favFlip(fc); } });
     var vv = H().versions ? H().versions(ch) : [];
@@ -1423,11 +1493,11 @@ html.is-android body.ui2.tvc .h-acc small { text-align: center; }
     el.menu.innerHTML = h;
     var f = el.menu.querySelector('.z-f'); if (f && f.scrollIntoView) f.scrollIntoView(false);
   }
-  function closeMenu() { menu = null; el.menu.className = 'z-menu'; hideT = setTimeout(hideOsd, 2500); }
+  function closeMenu() { var oc = menu && menu.onClose; menu = null; el.menu.className = 'z-menu'; hideT = setTimeout(hideOsd, 2500); if (oc) oc(); }
   function menuKey(k) {
     if (k === K.UP) { menu.f = Math.max(0, menu.f - 1); drawMenu(); }
     else if (k === K.DOWN) { menu.f = Math.min(menu.items.length - 1, menu.f + 1); drawMenu(); }
-    else if (k === K.ENTER) { var x = menu.items[menu.f]; x.run(); if (!x.ar) toast(x.h + ': ' + x.label); closeMenu(); }
+    else if (k === K.ENTER) { var x = menu.items[menu.f]; menu.onClose = null; var m0 = menu; x.run(); if (!x.ar) toast(x.h + ': ' + x.label); if (menu === m0) closeMenu(); }
     else if (k === K.BACK || k === K.RED || k === K.BLUE || k === K.LEFT) closeMenu();
   }
 
@@ -1504,7 +1574,7 @@ html.is-android body.ui2.tvc .h-acc small { text-align: center; }
     showOsd(state() === 'PAUSED');
   }
   function digit(n) {
-    if (isVod(ch)) return;
+    if (isVod(ch)) { if (n === 0) { try { av.seekTo(0, function () {}, function () {}); } catch (e) {} toast('⏮ Başa döndü'); showOsd(); } return; }
     zapBuf = (zapBuf + n).slice(-4); el.zap.textContent = zapBuf; el.zap.style.display = 'block';
     clearTimeout(zapT);
     zapT = setTimeout(function () {
@@ -1516,7 +1586,7 @@ html.is-android body.ui2.tvc .h-acc small { text-align: center; }
 
   function close() {
     if (!open) return;
-    savePos(); open = false; clearInterval(tickT); clearTimeout(retryT); clearInterval(posT); clearTimeout(zapT2); clearTimeout(prepT);
+    savePos(); open = false; askedUrl = ''; clearInterval(watchT); clearTimeout(askT); sleepAt = 0; sleepEnd = false; sleepMin = '0'; clearInterval(tickT); clearTimeout(retryT); clearInterval(posT); clearTimeout(zapT2); clearTimeout(prepT);
     stopAv(); menu = null; el.menu.className = 'z-menu'; status(''); clClose();
     document.documentElement.classList.remove('tz-open');
     if (window.__iptvBack) window.__iptvBack(idx);
@@ -1615,7 +1685,7 @@ html.is-android body.ui2.tvc .h-acc small { text-align: center; }
       }
       return;
     }
-    e.preventDefault(); e.stopPropagation();
+    e.preventDefault(); e.stopPropagation(); userKey();
     if (menu) return menuKey(k);
     // Tamam: kısa basış tuş bırakılınca işler, 0,65 sn basılı tutmak izleneni (listede seçili satırı) favoriye ekler / çıkarır
     if (k === K.ENTER) {
@@ -1768,6 +1838,7 @@ html.is-android body.ui2.tvc .h-acc small { text-align: center; }
       if (!ch) return;
       open = true; document.documentElement.classList.add('tz-open');
       clearInterval(posT); posT = setInterval(savePos, 10000);
+      lastKeyAt = Date.now(); lastKeyPos = 0; clearInterval(watchT); watchT = setInterval(watchTick, 5000);
       start();
     },
     close: close,
@@ -2535,7 +2606,7 @@ function buildCatalog() {
     } else live.push(c);
   });
   cat = { live: live, movie: movie, series: series, all: live.concat(movie, series), byKey: byKey, groups: {} };
-  if (NATIVE || TIZEN) setTimeout(slimWarm, 1500);   // TV'de temiz ad + oynatıcı kaydı listesi arka planda hazırlanır; Tamam'a basınca hesap yapılmaz
+     // TV'de temiz ad + oynatıcı kaydı listesi arka planda hazırlanır; Tamam'a basınca hesap yapılmaz
 }
 /* ================= +18 kilidi ve grup düzeni =================
    +18 / XXX / yetişkin gruplar (ve adında açıkça porno geçenler) kilitliyken hiçbir yerde görünmez
@@ -3348,7 +3419,8 @@ function Pane(idx) {
   v.addEventListener('ended', function () {
     if (!isVod(self)) { if (self.ff) self.recover('Yayın kesildi'); return; }
     if (self.ff && durT(self) && curT(self) < durT(self) - 30) return self.recover('Bağlantı kesildi');   // akış erken bittiyse kaldığı yerden
-    posSave(self.ch, durT(self), durT(self));
+    posSave(self.ch, durT(self), durT(self)); kposSet(self.ch, 0);
+    if (ukSleepEnd && self === active) { ukSleepEnd = false; ukSleepAt = 0; $('uykuSel').value = '0'; toast('Uyku zamanlayıcısı: film bitti, durdu.'); self.status('', '<div class="idle"><b>' + esc(self.ch.name) + '</b><span>Bitti</span></div>'); return; }
     var i = self.list.indexOf(self.ch);
     if (self.ch.kind === 'episode' && i > -1 && i < self.list.length - 1) {
       self.status('', '<div class="idle"><b>Sıradaki bölüm</b><span>' + esc(self.list[i + 1].title || self.list[i + 1].name) + '</span></div>');
@@ -3533,6 +3605,12 @@ Pane.prototype.play = function (c, list, auto) {
   // Film / bölüm: kaldığı yerden başla
   var p = isVod(this) ? posGet(c) : null;
   this.resumeAt = p ? p.t : 0;
+  var askP = p && p.t > 15 && this === active && !NATIVE && !TIZEN && !this.noAsk;
+  if (askP) {   // kayıtlı yer var: kaldığın yerden / baştan / son kumandaya bastığın yer
+    var selfA = this; this.showOsd(); savePanes(); updEpgBtn(); closeEpg(); updPipBtn();
+    ukResume(c, p.t, kposGet(c), function (at) { if (selfA.ch !== c) return; selfA.resumeAt = at; if (at > 0) toast('Devam: ' + fmtTime(at)); selfA.start(); });
+    return;
+  }
   if (p && this === active) toast('Kaldığın yerden devam: ' + fmtTime(p.t));
   this.showOsd(); this.start(); savePanes(); if (this === active) { updEpgBtn(); closeEpg(); updPipBtn(); }
 };
@@ -4123,7 +4201,7 @@ window.__perf = { mark: perfMark, done: function (n) {
   try { if (NATIVE && NATIVE.perf) NATIVE.perf(line); else { var a = lsGet('perfLog', []) || []; a.push(line); lsSet('perfLog', a.slice(-25)); } } catch (e) {}
 } };
 /* Yerel oynatıcıya giden kayıt (JSON metni) öğe başına bir kere hazırlanır ve saklanır (temiz ad + etiket dahil); yalnız favori işareti ve user-agent her seferinde eklenir.
-   Büyük listede (onbinlerce kayıt) bu hesap Tamam'a basınca yapılırsa TV 3-5 sn bekliyordu: arka planda ısıtılır. */
+   Oynatıcıya yalnız seçilen öğenin çevresindeki pencere (en çok 3000 kayıt) gider: 30 bin kayıt TV'de hem süre hem bellek (WebView + yerel kopya) yiyordu. */
 function slimOf(x, uaJ) {
   var b = x._sj;
   if (b === undefined) {
@@ -4134,16 +4212,10 @@ function slimOf(x, uaJ) {
   return b + ',"ua":' + (x.ua ? JSON.stringify(x.ua) : uaJ) + ',"fv":' + (favOf(x) ? 1 : 0) +
     (x._vers ? ',"alts":' + JSON.stringify(x._vers.slice(0, 8).map(function (v) { return { name: v.name, url: v.url, label: verLabel(v), key: v.key }; })) : '') + '}';
 }
-var slimTimer = 0, slimAll = null;
-function slimWarm() {
-  clearTimeout(slimTimer); var all = cat.all, i = 0, gen = cat;
-  (function step() {
-    if (gen !== cat) return;
-    var t = performance.now();
-    while (i < all.length && performance.now() - t < 8) { var x = all[i++]; if (x._sj === undefined) { try { slimOf(x, '""'); } catch (e) {} } }
-    if (i < all.length) slimTimer = setTimeout(step, 30);
-  })();
-}
+/* Bellek azalınca (yerel taraf bildirir): oynatıcıya hazırlanmış kayıt metinleri bırakılır */
+window.__iptvTrim = function () { try { var a = cat && cat.all || []; for (var i = 0; i < a.length; i++) if (a[i]._sj !== undefined) a[i]._sj = undefined; } catch (e) {} };
+var IDLE_MIN = lsGet('idleMin', 90);   // "Hâlâ izliyor musun?" sorusu: kaç dakika kumanda yoksa (0 = kapalı)
+var playOff = 0;   // oynatıcıya giden pencerenin listedeki başlangıcı (__iptvBack indeksi buna eklenir)
 function play(c, list) {
   if (!c) return;
   perfStart(c);
@@ -4175,16 +4247,16 @@ function play(c, list) {
     var net = '', light = false; try { net = NATIVE.connectionType ? NATIVE.connectionType() : ''; } catch (e) {}
     light = net === 'mobil' || (net === 'wifi' && LIGHT_NET);
     var ci = list.indexOf(c), st = 0, en = list.length;
+    if (list.length > 3000) { st = Math.max(0, Math.min(ci - 1000, list.length - 3000)); en = st + 3000; }   // dev listede yalnız çevresi gider (▲▼ ile gezme / oynatıcı listesi bu pencerede)
+    playOff = st;
     var uaJ = JSON.stringify(settings.ua || '');
     var toSlim = function (x) { return slimOf(x, uaJ); };
     var part = list.slice(st, en).map(function (x) { return light ? (lightPick(x) || x) : x; });
     perfMark('liste hazırlandı (' + part.length + ' kayıt)');
     var shown = part[ci - st];
     if (light && shown !== c) { toast((net === 'mobil' ? 'Mobil veri' : 'Wi-Fi') + ': “' + c.name + '” yerine “' + shown.name + '” açıldı (RAW / 4K çok veri ister)'); }
-    // aynı liste + aynı favori sayısı + aynı user-agent: bir önceki Tamam'daki hazır metin aynen kullanılır
-    var jk = part.length + '|' + (part[0] && part[0].key) + '|' + (part[part.length - 1] && part[part.length - 1].key) + '|' + favs.size + '|' + uaJ + '|' + (light ? 1 : 0) + '|' + (activePl() || {}).id;
-    var json = (slimAll && slimAll.k === jk) ? slimAll.j : '[' + part.map(toSlim).join(',') + ']';
-    slimAll = { k: jk, j: json };
+    var json = '[' + part.map(toSlim).join(',') + ']';
+    try { if (NATIVE.setPlayerOpts) NATIVE.setPlayerOpts(JSON.stringify({ idle: IDLE_MIN })); } catch (e) {}
     perfMark('aktarım hazır');
     NATIVE.play(json, ci - st);
     perfMark('yerel oynatıcı çağrıldı'); window.__perf.done('çağrı bitti');
@@ -5235,6 +5307,16 @@ $('btnSettings').onclick = openModal;
    Her sürüme sade Türkçe kısa maddeler. Yeni sürüm eklerken listenin BAŞINA yaz (CI son sürümün maddelerini surum.json'a koyar:
    güncelleme sorulurken pencerede görünür). Güncelleme sonrası ilk açılışta bir kez "Yenilikler" penceresi çıkar. */
 var YENILIKLER = /*YEN*/[
+ { "v": "2.1.60", "n": [
+  "Film açılışı hızlandı: oynatıcı önceden hazırlanıyor, yayın isteği ekran kurulurken başlıyor, film daha küçük tamponla başlıyor.",
+  "Açılış ölçümleri her açılış için tam satır olarak tutuluyor (son 10); hata kaydı QR ile kesilmeden geliyor.",
+  "Bellek azaltıldı: oynatıcıya yalnız seçili filmin çevresindeki kayıtlar gidiyor; sistem uygulamayı kapatmasın diye bellek azalınca önbellek bırakılıyor.",
+  "Kayıtlı yeri olan film açılırken seçim: Kaldığın yerden devam et, Baştan başla, Son kumandaya bastığın yer. Seçim yapılmazsa 8 saniye sonra kaldığın yerden sürer.",
+  "Hâlâ izliyor musun?: kumandaya uzun süre basılmazsa soru çıkar; cevap gelmezse film durur ve yer kaydedilir. Süreyi Ayarlar'dan değiştirebilir ya da kapatabilirsin.",
+  "Uyku zamanlayıcısı (30, 60, 90, 120 dk ya da film bitince), Başa dön ve 0 tuşu ile filmi başa alma eklendi.",
+  "+18 grupları yeni kurulumda varsayılan 6969 şifresiyle kilitli. Şifreni unutursan bayiden talep numaranla sıfırlama kodu isteyebilirsin.",
+  "Android TV ana sayfada boş liste hatası düzeltildi."
+ ] },
  { "v": "2.1.59", "n": [
   "Film ve dizi açılışı hızlandı: yedekleme ve liste hazırlığı artık oynatmayı beklemiyor.",
   "Mecool gibi kutularda güncelleme yeniden yazıldı: uygulama artık kurulum sırasında kapatılmıyor.",
@@ -5617,6 +5699,7 @@ document.addEventListener('keydown', function (e) {
     case 'l': case 'L': if (!NATIVE) { setLayout(layout % MAX_PANES + 1); wake(); } break;
     case '0': case '1': case '2': case '3': case '4': case '5': case '6': case '7': case '8': case '9':
       // Alt + 1-4: ekran seç (çoklu ekranda); yalnız rakam: o numaralı kanala geç
+      if (!e.altKey && e.key === '0' && isVod(active)) { e.preventDefault(); return $('btnStart').click(); }
       if (e.altKey) { if (layout > 1 && +e.key >= 1 && +e.key <= layout) { e.preventDefault(); activate(panes[+e.key - 1]); wake(); } }
       else numZap(e.key);
       break;
@@ -5820,7 +5903,15 @@ $('errShare').onclick = function () {
 $('errQr').onclick = function () {
   var t = errReport(); if (!t) return;
   var head = 'Gelecek IPTV hata kaydı\n\n', body = t, url = '';
-  for (var i = 0; i < 40; i++) { url = 'https://wa.me/?text=' + encodeURIComponent(head + body); if (url.length <= 1700 || body.length < 200) break; body = body.slice(0, Math.floor(body.length * 0.85)); }
+  // QR'a sığması için sondan kesilmez: cihaz bilgisi + açılış ölçümleri (son 10, satırlar tam) gider; sığmazsa en eski ölçüm satırı atılır
+  var oi = t.indexOf('Açılış ölçümleri');
+  if (oi > -1) {
+    var dev = t.split('\n').filter(function (l) { return /^(Cihaz|Android|Uygulama:|WebView|RAM|Uygulama bellek|Önceki açılışta|Sistem kaydı)/.test(l); }).join('\n');
+    var ol = t.slice(oi).split('\n'), oh = ol.shift();
+    for (var j = 0; j < 12; j++) { body = (dev ? dev + '\n\n' : '') + oh + '\n' + ol.join('\n'); url = 'https://wa.me/?text=' + encodeURIComponent(head + body); if (url.length <= 2600 || ol.length < 2) break; ol.shift(); }
+  } else {
+    for (var i = 0; i < 40; i++) { url = 'https://wa.me/?text=' + encodeURIComponent(head + body); if (url.length <= 1700 || body.length < 200) break; body = body.slice(0, Math.floor(body.length * 0.85)); }
+  }
   shareMode = 'err'; sharePl = null; shareLinkNow = url; shareErrText = head + t;
   $('shareTitle').textContent = 'Hata kaydını telefondan gönder';
   $('shareHint').textContent = 'Telefonun kamerasıyla QR kodu okut: WhatsApp hata kaydı yazılı olarak açılır, kişiyi seçip gönder.' + (body.length < t.length ? ' (QR\'a sığması için kayıt kısaltıldı; tamamı için Paylaş düğmesini kullan.)' : '');
@@ -5864,12 +5955,12 @@ $('appVer').addEventListener('keydown', function (e) { if (e.key === 'Enter') { 
 $('bayiNo').onclick = function () { $('bayiDlg').hidden = true; };
 $('bayiCode').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); $('bayiYes').click(); } };
 $('bayiYes').onclick = function () {
-  if (BAYI) { BAYI = false; lsSet('bayi', false); $('bayiDlg').hidden = true; renderPlRows(); return toast('Bayi modu kapatıldı'); }
+  if (BAYI) { BAYI = false; lsSet('bayi', false); $('bayiDlg').hidden = true; renderPlRows(); try { renderAdultHint(); } catch (e) {} return toast('Bayi modu kapatıldı'); }
   var c = $('bayiCode').value.trim().toUpperCase().replace(/[\s_]/g, '').replace(/^(\w{4})-?(\w{4})-?(\w{4})$/, '$1-$2-$3');
   if (!CAN_LOCK) { $('bayiErr').textContent = 'Bu cihazda açılamıyor.'; $('bayiErr').hidden = false; return; }
   sha('gelecek-bayi:' + c).then(function (h) {
     if (h !== BAYI_H) { $('bayiErr').textContent = 'Kod yanlış.'; $('bayiErr').hidden = false; return $('bayiCode').select(); }
-    BAYI = true; lsSet('bayi', h); $('bayiDlg').hidden = true; renderPlRows(); toast('Bayi modu açıldı: paylaşma düğmeleri göründü');
+    BAYI = true; lsSet('bayi', h); $('bayiDlg').hidden = true; renderPlRows(); try { renderAdultHint(); } catch (e) {} toast('Bayi modu açıldı: paylaşma düğmeleri göründü');
   });
 };
 
@@ -6181,7 +6272,7 @@ window.__homeNav = function (c, k) { homeNav(c, k); };
 function homeNav(cur, key) {
   var R = homeRows(), ri = -1, ci = -1;
   for (var i = 0; i < R.length && ri < 0; i++) { var k = R[i].indexOf(cur); if (k > -1) { ri = i; ci = k; } }
-  if (ri < 0) { var t = (R[1] || R[0])[0]; if (t) t.focus(); return; }
+  if (ri < 0) { var t = (R[1] || R[0] || [])[0]; if (t) t.focus(); return; }   // ana sayfa gizliyken satır yok: boş dizi hatası (TCL, 2.1.59)
   var to = null;
   if (key === 'ArrowLeft') to = R[ri][ci - 1];
   else if (key === 'ArrowRight') to = R[ri][ci + 1];
@@ -6339,6 +6430,10 @@ $('u2Seasons').addEventListener('click', function (e) {
 $('groups').addEventListener('click', function (e) { if (UI2 && grpOpen && e.target.closest('.grp') && !e.target.closest('[data-g="__edit"],[data-g="__adult"],[data-g="__lock"],[data-gs]')) setTimeout(function () { grpPanel(false); }, 0); });
 $('lightRow').hidden = !NATIVE; $('lightOn').checked = LIGHT_NET;
 $('lightOn').onchange = function () { LIGHT_NET = this.checked; lsSet('lightNet', LIGHT_NET); };
+$('sleepHome').checked = !!lsGet('sleepHome', false);
+$('sleepHome').onchange = function () { lsSet('sleepHome', this.checked); };
+$('idleMin').value = String(IDLE_MIN);
+$('idleMin').onchange = function () { IDLE_MIN = +this.value || 0; lsSet('idleMin', IDLE_MIN); try { if (NATIVE && NATIVE.setPlayerOpts) NATIVE.setPlayerOpts(JSON.stringify({ idle: IDLE_MIN })); } catch (e) {} };
 $('logosOn').onchange = function () { LOGOS = this.checked; lsSet('logos', LOGOS); redrawRows(); };
 $('epgOn').onchange = function () {
   EPG_ON = this.checked; lsSet('epgOn', EPG_ON); updEpgBtn(); closeEpg();
@@ -6678,8 +6773,89 @@ if (NATIVE && NATIVE.logError) {
 }
 
 /* ================= boot ================= */
+/* ---------- +18 sıfırlama kodu: talep no + tarih -> 6 hane (HMAC-SHA256) ----------
+   Anahtar = PBKDF2-SHA256(bayi kodunun özeti, sabit tuz, 20000). Bayi kodunun kendisi uygulamada yoktur.
+   Aynı hesap bayi aracı sayfasında (bayi.html) da yapılır; tek bir yöntem, iki yerde aynı sonuç. */
+var RS_KEY_ENC = '';   // scripts/bayi-anahtar.mjs doldurur (maskelenmiş türetilmiş anahtar; bayi kodu burada YOK)
+var RS = (function () {
+  var K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+  function ror(x, n) { return (x >>> n) | (x << (32 - n)); }
+  function u8(s) { s = unescape(encodeURIComponent(s)); var a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
+  function sha(m) {
+    var h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    var l = m.length, n = ((l + 9 + 63) >> 6) << 6, p = new Uint8Array(n), w = new Array(64), i, o;
+    p.set(m); p[l] = 0x80; var bl = l * 8; p[n - 4] = bl >>> 24; p[n - 3] = bl >>> 16; p[n - 2] = bl >>> 8; p[n - 1] = bl;
+    for (o = 0; o < n; o += 64) {
+      for (i = 0; i < 16; i++) w[i] = (p[o + 4 * i] << 24) | (p[o + 4 * i + 1] << 16) | (p[o + 4 * i + 2] << 8) | p[o + 4 * i + 3];
+      for (i = 16; i < 64; i++) { var s0 = ror(w[i - 15], 7) ^ ror(w[i - 15], 18) ^ (w[i - 15] >>> 3), s1 = ror(w[i - 2], 17) ^ ror(w[i - 2], 19) ^ (w[i - 2] >>> 10); w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0; }
+      var a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], hh = h[7];
+      for (i = 0; i < 64; i++) {
+        var S1 = ror(e, 6) ^ ror(e, 11) ^ ror(e, 25), ch = (e & f) ^ (~e & g), t1 = (hh + S1 + ch + K[i] + w[i]) | 0;
+        var S0 = ror(a, 2) ^ ror(a, 13) ^ ror(a, 22), mj = (a & b) ^ (a & c) ^ (b & c), t2 = (S0 + mj) | 0;
+        hh = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      h[0] = (h[0] + a) | 0; h[1] = (h[1] + b) | 0; h[2] = (h[2] + c) | 0; h[3] = (h[3] + d) | 0; h[4] = (h[4] + e) | 0; h[5] = (h[5] + f) | 0; h[6] = (h[6] + g) | 0; h[7] = (h[7] + hh) | 0;
+    }
+    var out = new Uint8Array(32); for (i = 0; i < 8; i++) { out[4 * i] = h[i] >>> 24; out[4 * i + 1] = h[i] >>> 16; out[4 * i + 2] = h[i] >>> 8; out[4 * i + 3] = h[i]; }
+    return out;
+  }
+  function hmac(key, msg) {
+    if (key.length > 64) key = sha(key);
+    var k = new Uint8Array(64), ip = new Uint8Array(64 + msg.length), op = new Uint8Array(96), i; k.set(key);
+    for (i = 0; i < 64; i++) { ip[i] = k[i] ^ 0x36; op[i] = k[i] ^ 0x5c; }
+    ip.set(msg, 64); op.set(sha(ip), 64); return sha(op);
+  }
+  function pbkdf2(pw, salt, iter) {
+    var s = new Uint8Array(salt.length + 4), u, t, i, j; s.set(salt); s[s.length - 1] = 1;
+    u = hmac(pw, s); t = u.slice ? u.slice() : new Uint8Array(u);
+    for (i = 1; i < iter; i++) { u = hmac(pw, u); for (j = 0; j < 32; j++) t[j] ^= u[j]; }
+    return t;
+  }
+  var SALT = 'gelecek-18-sifirla-v1', ITER = 20000;
+  /* Anahtar = PBKDF2(bayi kodu, sabit tuz). Uygulamada bayi kodu yoktur; RS_KEY_ENC bu anahtarın maskelenmiş halidir
+     (scripts/bayi-anahtar.mjs bayi kodundan üretip buraya yazar). RS_KEY_ENC boşsa (henüz gömülmediyse) geçici olarak
+     BAYI_H özetinden türetilir: çalışır ama sayfadaki özetten hesaplanabildiği için gerçek koruma değildir. */
+  function maske() { return sha(u8('gelecek-rs-maske-v1')); }
+  function unmask(hx) { var m = maske(), o = new Uint8Array(32); for (var i = 0; i < 32; i++) o[i] = parseInt(hx.substr(i * 2, 2), 16) ^ m[i]; return o; }
+  function derive(pwText) {
+    var pw = u8(pwText), salt = u8(SALT);
+    var fall = function () { return pbkdf2(pw, salt, ITER); };
+    try {
+      if (window.crypto && crypto.subtle && crypto.subtle.importKey) return crypto.subtle.importKey('raw', pw, 'PBKDF2', false, ['deriveBits'])
+        .then(function (k) { return crypto.subtle.deriveBits({ name: 'PBKDF2', salt: salt, iterations: ITER, hash: 'SHA-256' }, k, 256); })
+        .then(function (b) { return new Uint8Array(b); }).catch(fall);
+    } catch (e) {}
+    return Promise.resolve(fall());
+  }
+  /** Dönen: 32 baytlık anahtar (Promise). bayiH yalnız geçici kipte kullanılır */
+  function key(bayiH) {
+    if (typeof RS_KEY_ENC === 'string' && /^[0-9a-f]{64}$/.test(RS_KEY_ENC)) return Promise.resolve(unmask(RS_KEY_ENC));
+    return derive(bayiH);
+  }
+  function u32(m) { return ((m[0] << 24) | (m[1] << 16) | (m[2] << 8) | m[3]) >>> 0; }
+  function six(n) { return ('000000' + (n % 1000000)).slice(-6); }
+  function hex(a) { var t = ''; for (var i = 0; i < a.length; i++) t += ('0' + a[i].toString(16)).slice(-2); return t; }
+  return {
+    key: key, derive: derive, maske: maske, gomulu: function () { return typeof RS_KEY_ENC === 'string' && /^[0-9a-f]{64}$/.test(RS_KEY_ENC); },
+    /** bayi aracı sayfası: anahtar doğrudan bayi kodundan */
+    keyFromCode: function (kod) { return derive('gelecek-bayi-anahtar:' + kod); },
+    /** metnin SHA-256 özeti (hex) */
+    shaHex: function (t) { return hex(sha(u8(t))); },
+    /** gün: UTC, yyyymmdd (bayinin telefonuyla müşterinin cihazı aynı günü görür) */
+    day: function (d) { d = d || new Date(); return d.getUTCFullYear() + ('0' + (d.getUTCMonth() + 1)).slice(-2) + ('0' + d.getUTCDate()).slice(-2); },
+    /** cihaz kimliği + gün → 6 haneli talep no */
+    talep: function (devId, day) { return six(u32(sha(u8(devId + '|' + day)))); },
+    /** anahtar + talep no + gün → 6 haneli sıfırlama kodu */
+    kod: function (k, talep, day) { return six(u32(hmac(k, u8(String(talep) + '|' + day)))); }
+  };
+})();
+
+window.__RS = RS;   // bayi aracı sayfası ve testler aynı hesabı karşılaştırır (gizli bilgi içermez)
 /* ---------- +18 şifresi ---------- */
-var PIN = lsGet('adultPin', null);   // { salt, h, rh } — h: şifre, rh: kurtarma kodu (tuzlu SHA-256)
+var PIN = lsGet('adultPin', null);   // { salt, h, rh, def } — h: şifre, rh: kurtarma kodu (tuzlu SHA-256), def: varsayılan 6969
 function sha(t) {
   if (window.crypto && crypto.subtle && window.TextEncoder) {
     return crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)).then(function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); });
@@ -6697,11 +6873,23 @@ function pinDialog(mode, after) {
   pinMode = mode; pinAfter = after || (mode === 'create' || mode === 'unlock' ? unlockAdult : null);
   ['pin1', 'pin2', 'pin3'].forEach(function (i) { $(i).value = ''; });
   $('pinErr').hidden = true; $('pinForgot').hidden = mode !== 'unlock'; $('pinNoCode').hidden = mode !== 'change'; $('pinCancel').hidden = false;
-  $('pin1').setAttribute('inputmode', mode === 'reset' ? 'text' : 'numeric'); $('pin1').maxLength = mode === 'reset' ? 128 : 12;
+  $('pin1').setAttribute('inputmode', mode === 'reset' ? 'text' : 'numeric'); $('pin1').maxLength = mode === 'reset' ? 128 : mode === 'sifirla' || mode === 'uret' ? 6 : 12;
+  $('pin1').type = mode === 'sifirla' || mode === 'uret' ? 'text' : 'password';
   if (mode === 'unlock') {
     $('pinTitle').textContent = '+18 içerik kilitli';
     $('pinMsg').textContent = 'Yetişkin içerikleri görmek için şifreyi gir. Program kapanana ya da "Kilitle"ye basılana kadar açık kalır.';
-    pinShow(true, false, 'Şifre'); $('pinOk').textContent = 'Aç';
+    pinShow(true, false, 'Şifre'); $('pinOk').textContent = 'Aç'; $('pinForgot').textContent = 'Şifremi unuttum';
+    if (PIN && PIN.def && !lsGet('pinInfo', false)) { lsSet('pinInfo', true); $('pinMsg').textContent += " Varsayılan +18 şifresi: 6969. Ayarlar'dan değiştirebilirsin."; }
+  } else if (mode === 'sifirla') {
+    var tn = rsTalep();
+    $('pinTitle').textContent = 'Şifremi unuttum';
+    $('pinMsg').innerHTML = 'Talep no: <b class="pin-code">' + tn.slice(0, 3) + ' ' + tn.slice(3) + '</b><br>Bu numarayı bayine ilet; sana 6 haneli sıfırlama kodunu versin. Kod yalnız bu cihazda, bugün ve bir kez geçerlidir. Girince +18 şifresi 6969 olur.';
+    pinShow(true, false, 'Sıfırlama kodu (6 hane)'); $('pinOk').textContent = 'Sıfırla';
+    $('pinForgot').hidden = !(PIN && PIN.rh && PIN.rh !== '-'); $('pinForgot').textContent = 'Kurtarma kodum var';   // şifreyi kendisi belirlemiş kullanıcının eski kurtarma kodu yolu korunur
+  } else if (mode === 'uret') {
+    $('pinTitle').textContent = '+18 sıfırlama kodu üret';
+    $('pinMsg').textContent = 'Müşterinin ekranındaki Talep no\'yu yaz. Çıkan kod yalnız o cihazda, bugün (UTC) ve bir kez geçerlidir.';
+    pinShow(true, false, 'Talep no (6 hane)'); $('pinOk').textContent = 'Kod üret'; $('pinForgot').hidden = true;
   } else if (mode === 'create') {
     $('pinTitle').textContent = '+18 şifresi oluştur';
     $('pinMsg').textContent = 'Yetişkin içerikler bu şifreyle açılacak. 4-8 rakamlı bir şifre belirle; çocuklar bilmesin.';
@@ -6727,6 +6915,14 @@ function pinStore(pin) {
   var salt = rnd(16, '0123456789abcdef'), code = rnd(8, 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789');
   return Promise.all([sha(salt + pin), sha(salt + code)]).then(function (h) { PIN = { salt: salt, h: h[0], rh: h[1] }; lsSet('adultPin', PIN); return code; });
 }
+// Şifre hiç belirlenmemişse (yeni kurulum) +18 grupları varsayılan 6969 ile kilitli gelir; kendi şifresini belirlemiş kullanıcıya dokunulmaz
+function pinStoreDefault() {
+  var salt = rnd(16, '0123456789abcdef');
+  return sha(salt + '6969').then(function (h) { PIN = { salt: salt, h: h, rh: '-', def: 1 }; lsSet('adultPin', PIN); });
+}
+if (!PIN) pinStoreDefault().then(function () { try { renderAdultHint(); } catch (e) {} });
+function rsDevId() { var d = lsGet('devId', ''); if (!d) { d = rnd(16, '0123456789abcdef'); lsSet('devId', d); } return d; }
+function rsTalep() { return RS.talep(rsDevId(), RS.day()); }
 function pinShowCode(code) {
   pinMode = 'code';
   $('pinTitle').textContent = 'Kurtarma kodu';
@@ -6753,6 +6949,33 @@ function pinSubmit() {
     if (p2 !== p3) { pinErr('Yeni şifreler aynı değil.'); return false; }
     return true;
   };
+  if (pinMode === 'uret') {
+    var tq = p1.replace(/\D/g, '');
+    if (tq.length !== 6) return pinErr('Talep no 6 haneli olmalı.');
+    RS.key(BAYI_H).then(function (k) {
+      $('pinErr').hidden = true;
+      $('pinMsg').innerHTML = 'Talep no ' + tq.slice(0, 3) + ' ' + tq.slice(3) + ' için kod:<div class="pin-code">' + RS.kod(k, tq, RS.day()) + '</div>Bugün (UTC) ve tek sefer geçerli.';
+    });
+    return;
+  }
+  if (pinMode === 'sifirla') {
+    var blk = lsGet('rsBlock', 0);
+    if (Date.now() < blk) return pinErr('Çok fazla yanlış deneme. ' + Math.ceil((blk - Date.now()) / 60000) + ' dk bekle.');
+    var day = RS.day(), tn2 = RS.talep(rsDevId(), day), used = lsGet('rsUsed', []) || [];
+    if (used.indexOf(tn2 + '|' + day) > -1) return pinErr('Bu talep için kod zaten kullanıldı. Yarın yeni talep no ile dene.');
+    var code = p1.replace(/\D/g, '');
+    if (code.length !== 6) return pinErr('Kod 6 haneli olmalı.');
+    RS.key(BAYI_H).then(function (k) {
+      if (RS.kod(k, tn2, day) !== code) {
+        var f = (lsGet('rsFail', 0) || 0) + 1;
+        if (f >= 5) { lsSet('rsBlock', Date.now() + 15 * 60000); f = 0; pinErr('5 yanlış deneme: 15 dakika beklemelisin.'); } else pinErr('Kod yanlış (' + f + '/5).');
+        lsSet('rsFail', f); $('pin1').value = ''; $('pin1').focus(); return;
+      }
+      lsSet('rsFail', 0); used.push(tn2 + '|' + day); lsSet('rsUsed', used.slice(-20));
+      pinStoreDefault().then(function () { pinClose(); renderAdultHint(); toast("+18 şifresi 6969 yapıldı. Ayarlar'dan değiştirebilirsin."); });
+    });
+    return;
+  }
   if (pinMode === 'create') { if (!newOk()) return; pinStore(p2).then(pinShowCode); return; }
   if (pinMode === 'reset') {
     var pw = $('pin1').value;   // IPTV şifresi: boşluklar dahil olduğu gibi
@@ -6780,9 +7003,13 @@ function pinSubmit() {
   });
 }
 $('pinOk').onclick = pinSubmit;
+window.__pinDialog = pinDialog;   // testler için
 $('pinCancel').onclick = pinClose;
 $('pinNoCode').onclick = function () { pinDialog('reset'); };
-$('pinForgot').onclick = function () { pinDialog('change'); $('pinMsg').textContent = 'Şifreyi unuttuysan "Mevcut şifre" kutusuna kurtarma kodunu yaz (şifreyi oluştururken gösterilen 8 karakterlik kod), sonra yeni şifreyi belirle.'; };
+$('pinForgot').onclick = function () {
+  if (pinMode === 'sifirla') { pinDialog('change'); $('pinMsg').textContent = 'Şifreyi oluştururken gösterilen 8 karakterlik kurtarma kodunu "Mevcut şifre" kutusuna yaz, sonra yeni şifreyi belirle.'; return; }
+  $('pinForgot').textContent = 'Şifremi unuttum'; pinDialog('sifirla');
+};
 $('pinDlg').addEventListener('click', function (e) { if (e.target === this && pinMode !== 'code') pinClose(); });
 function unlockAdult() {
   adultOpen = true; invalidateVis(); renderKinds(); renderGroups(); refilter(false); renderAdultHint();
@@ -6798,10 +7025,12 @@ function lockAdult() {
 }
 function renderAdultHint() {
   var n = 0; (cat.all || []).forEach(function (c) { if (c.adult) n++; });
-  $('adultHint').textContent = (PIN ? '+18 şifresi var. ' : '+18 şifresi henüz yok (ilk açışta istenir). ') +
+  $('adultHint').textContent = (PIN ? (PIN.def ? '+18 şifresi varsayılan (6969); istersen değiştir. ' : '+18 şifresi var. ') : '+18 şifresi hazırlanıyor. ') +
     (n ? 'Bu listede ' + n.toLocaleString('tr-TR') + ' yetişkin içerik ' + (adultOpen ? 'şu an açık.' : 'kilitli; grupların en altında 🔒 +18.') : 'Bu listede yetişkin içerik bulunmadı.');
   $('btnPinChange').textContent = PIN ? '+18 şifresini değiştir' : '+18 şifresi oluştur';
+  $('btnResetGen').hidden = !BAYI;
 }
+$('btnResetGen').onclick = function () { pinDialog('uret'); };
 $('btnPinChange').onclick = function () { pinDialog(PIN ? 'change' : 'create', PIN ? null : function () { toast('+18 şifresi kaydedildi'); }); };
 
 /* ---------- grupları düzenle: gizle / göster, sırala ---------- */
@@ -6904,10 +7133,102 @@ function boot() {
 }
 // Android: oynatıcıdan dönünce son izlenen kanalı listede seç
 // Samsung TV oynatıcısının kullandığı iç işlevler (tizen.js)
+/* ---------- kaldığın yerden devam seçimi, "Hâlâ izliyor musun?", uyku zamanlayıcısı ----------
+   Samsung (tizen.js) kendi menüsüyle, Android (PlayerActivity) kendi penceresiyle yapar; burası Windows'un web oynatıcısı.
+   kpos = "son kumandaya bastığın yer" (film/bölüm başına, en çok 100). */
+var KPOS = lsGet('kpos', {}) || {};
+function kposGet(c) { var p = c && KPOS[c.key]; return p ? p[0] : 0; }
+function kposSet(c, t) {
+  if (!c) return;
+  var o = KPOS[c.key];
+  if (!(t >= 15)) { if (o) { delete KPOS[c.key]; lsSet('kpos', KPOS); } return; }
+  if (o && Math.abs(o[0] - t) < 5) return;
+  KPOS[c.key] = [Math.floor(t), Date.now()];
+  var ks = Object.keys(KPOS);
+  if (ks.length > 100) ks.sort(function (a, b) { return KPOS[a][1] - KPOS[b][1]; }).slice(0, ks.length - 100).forEach(function (k) { delete KPOS[k]; });
+  lsSet('kpos', KPOS);
+}
+var ukDlg = null, ukTimer = 0, ukDef = null;
+function ukClose() { clearInterval(ukTimer); ukTimer = 0; ukDef = null; if (ukDlg) ukDlg.hidden = true; }
+/** btns: [{label, run}], def: zaman dolunca / Esc'de çalışan işlev, secs: geri sayım (0 = yok) */
+function ukAsk(title, msg, btns, def, secs, focusI) {
+  if (!ukDlg) {
+    ukDlg = document.createElement('div'); ukDlg.className = 'modal'; ukDlg.id = 'ukDlg'; ukDlg.hidden = true;
+    ukDlg.innerHTML = '<div class="sheet pin-sheet" role="dialog" aria-modal="true"><h2 id="ukT"></h2><p class="hint" id="ukM"></p><div id="ukB" style="display:flex;flex-direction:column;gap:8px"></div></div>';
+    document.body.appendChild(ukDlg);
+    ukDlg.addEventListener('keydown', function (e) {
+      e.stopPropagation();
+      var bs = [].slice.call($('ukB').children), i = bs.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); (bs[i + 1] || bs[0]).focus(); }
+      else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); (bs[i - 1] || bs[bs.length - 1]).focus(); }
+      else if (e.key === 'Escape' || e.key === 'Backspace' || e.keyCode === 10009) { e.preventDefault(); var d = ukDef; ukClose(); if (d) d(); }
+    }, true);
+  }
+  ukClose(); ukDef = def;
+  $('ukT').textContent = title;
+  var left = secs || 0, paint = function () { $('ukM').textContent = msg + (left ? ' (' + left + ' sn)' : ''); }; paint();
+  $('ukB').innerHTML = '';
+  btns.forEach(function (b) {
+    var el = document.createElement('button'); el.type = 'button'; el.className = 'btn' + (b.ghost ? ' ghost' : ''); el.textContent = b.label;
+    el.onclick = function () { ukClose(); b.run(); };
+    $('ukB').appendChild(el);
+  });
+  ukDlg.hidden = false; ($('ukB').children[focusI || 0] || $('ukB').firstChild).focus();
+  if (left) ukTimer = setInterval(function () { left--; if (left <= 0) { var d = ukDef; ukClose(); if (d) d(); } else paint(); }, 1000);
+}
+function ukOpen() { return !!(ukDlg && !ukDlg.hidden); }
+/** kayıtlı yeri olan film/bölüm: 3 seçenek; 8 sn seçim yoksa kaldığı yerden */
+function ukResume(c, at, kp, go) {
+  var btns = [{ label: '▶ Kaldığın yerden devam et (' + fmtTime(at) + ')', run: function () { go(at); } }, { label: '⏮ Baştan başla', run: function () { go(0); } }];
+  if (kp > 15 && Math.abs(kp - at) > 30) btns.push({ label: '🕘 Son kumandaya bastığın yer (' + fmtTime(kp) + ')', run: function () { go(kp); } });
+  ukAsk(c.title || c.name, 'Bu içerikte kayıtlı bir yerin var.', btns, function () { go(at); }, 8, 0);
+}
+var ukKeyAt = Date.now(), ukKeyPos = 0, ukSleepAt = 0, ukSleepEnd = false, ukSleepWarned = false, ukSleepMin = 0;
+function ukInput() {
+  ukKeyAt = Date.now();
+  var p = active; if (p && isVod(p) && !p.video.paused) { ukKeyPos = curT(p); kposSet(p.ch, ukKeyPos); }
+}
+['keydown', 'mousedown', 'mousemove', 'wheel', 'touchstart'].forEach(function (n) { window.addEventListener(n, function () { if (Date.now() - ukKeyAt > 400 || n === 'keydown') ukInput(); }, true); });
+function ukStop(why) {
+  var p = active; if (!p || !p.ch) return;
+  if (isVod(p)) {
+    posSave(p.ch, curT(p), durT(p));
+    if (ukKeyPos > 15) kposSet(p.ch, ukKeyPos);
+    try { p.video.pause(); } catch (e) {}
+    toast(why + ' Kaldığın yer kaydedildi: ' + fmtTime(curT(p)));
+    if (lsGet('sleepHome', false)) { try { p.stop(); } catch (e) {} if (typeof uiBack === 'function' && UI2) { try { uiBack(); } catch (e) {} } }
+  } else { p.stop(); toast(why + ' Yayın kapatıldı.'); }
+  updSeek();
+}
+function ukSleepSet(v) {   // v: '0' kapalı, '30' ... dakika, 'end' film bitince
+  ukSleepWarned = false; ukSleepEnd = v === 'end'; ukSleepMin = +v || 0;
+  ukSleepAt = ukSleepMin ? Date.now() + ukSleepMin * 60000 : 0;
+  toast(v === '0' ? 'Uyku zamanlayıcısı kapalı' : v === 'end' ? 'Film bitince duracak' : ukSleepMin + ' dakika sonra duracak');
+}
+function ukTick() {
+  var p = active; if (!p || !p.ch || ukOpen()) return;
+  var playing = isVod(p) ? !p.video.paused : (p.video && !p.video.paused);
+  if (!playing) return;
+  var now = Date.now();
+  if (ukSleepAt) {
+    if (now >= ukSleepAt) { ukSleepAt = 0; $('uykuSel').value = '0'; return ukStop('Uyku zamanlayıcısı doldu.'); }
+    if (!ukSleepWarned && now >= ukSleepAt - 60000) {
+      ukSleepWarned = true;
+      return ukAsk('Uyku zamanlayıcısı', 'Film 1 dakika içinde duracak.', [{ label: 'İptal (devam etsin)', run: function () { ukSleepAt = 0; ukSleepEnd = false; $('uykuSel').value = '0'; toast('Uyku zamanlayıcısı iptal edildi'); } }, { label: 'Tamam', ghost: true, run: function () {} }], function () {}, 20, 0);
+    }
+  }
+  if (IDLE_MIN > 0 && now - ukKeyAt >= IDLE_MIN * 60000) {
+    ukAsk('Hâlâ izliyor musun?', 'Uzun süredir kumandaya basılmadı.', [{ label: 'Devam', run: function () { ukKeyAt = Date.now(); } }, { label: 'Durdur', ghost: true, run: function () { ukStop('Durduruldu.'); } }], function () { ukStop('Cevap gelmedi, durduruldu.'); }, 60, 0);
+  }
+}
+setInterval(ukTick, 5000);
+window.__uk = { resume: ukResume, kposSet: kposSet, kposGet: kposGet };   // testler için
+$('uykuSel').onchange = function () { ukSleepSet(this.value); };
+$('btnStart').onclick = function () { var p = active; if (isVod(p)) { seekTo(p, 0); toast('⏮ Başa döndü'); updSeek(); wake(); } };
 window.__iptvHost = {
   np: function (c) { return nameParts(c); },
   qRank: qRank, altOf: function (c) { return altVersions({ ch: c, list: [c] }); },
-  posGet: posGet, posSave: posSave, lang2: lang2, LANG_TR: LANG_TR, isTr: isTr, audioIsTr: audioIsTr,
+  posGet: posGet, posSave: posSave, kposGet: kposGet, kposSet: kposSet, idleMin: function () { return IDLE_MIN; }, sleepHome: function () { return !!lsGet('sleepHome', false); }, lang2: lang2, LANG_TR: LANG_TR, isTr: isTr, audioIsTr: audioIsTr,
   epgNow: function (c) { return EPG_ON ? epgNow(c) : null; }, epgNext: function (c) { return EPG_ON ? epgNext(c) : null; },
   epgGet: function (c) { return EPG_ON ? epgGet(c) : Promise.reject(new Error('kapalı')); }, hhmm: hhmm, fmtTime: fmtTime,
   lchGet: lchGet, lchSet: lchSet, subStyle: function () { return SUBST; }, ua: function () { return settings.ua || ''; },
@@ -6916,7 +7237,7 @@ window.__iptvHost = {
   versions: function (c) { return (c && c._vers) ? c._vers.map(function (v) { return { c: v, label: verLabel(v) }; }) : []; }
 };
 window.__iptvBack = function (idx) {
-  var c = typeof idx === 'number' ? playView[idx] : null;
+  var c = typeof idx === 'number' ? playView[idx + playOff] : null;
   if (c) {
     playing = c;
     var rk = c.parentKey || c.key;   // bölümde son izlenenlere dizi girer

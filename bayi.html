@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bayi aracı"><meta name="theme-color" content="#081120">
+<link rel="manifest" href="bayi.webmanifest"><link rel="apple-touch-icon" href="bayi-icon.png"><link rel="icon" href="bayi-icon.png">
+<meta name="robots" content="noindex,nofollow">
+<title>Bayi aracı</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;background:#081120;color:#e8edf3;font:17px/1.45 -apple-system,system-ui,sans-serif}
+main{max-width:460px;margin:0 auto;padding:max(22px,env(safe-area-inset-top)) 20px 40px}
+h1{font-size:22px;margin:6px 0 4px}p{color:#9fb3c8;margin:6px 0 14px}
+label{display:block;font-size:14px;color:#9fb3c8;margin:14px 0 6px}
+input{width:100%;font:inherit;font-size:20px;padding:14px;border-radius:12px;border:1px solid #2a3b52;background:#0f1c30;color:#fff;letter-spacing:.06em}
+button{font:inherit;font-weight:600;width:100%;margin-top:14px;padding:14px;border-radius:12px;border:0;background:#ffb43c;color:#111}
+button.g{background:#16263d;color:#c4d4e6;border:1px solid #2a3b52}
+.kod{font-size:44px;font-weight:800;letter-spacing:.15em;text-align:center;color:#ffb43c;margin:16px 0 4px}
+.err{color:#ff7a7a;margin-top:10px}.ok{color:#7ddc9a}.s{font-size:13px;color:#7f9bb8}
+[hidden]{display:none!important}
+</style></head><body><main>
+<h1>Bayi aracı</h1>
+<p>+18 şifre sıfırlama kodu üretir.</p>
+<section id="giris" hidden>
+  <label for="bk">Bayi kodu</label>
+  <input id="bk" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX">
+  <button id="bkOk">Kaydet</button>
+  <div class="err" id="bkErr" hidden></div>
+  <p class="s">Kod yalnız bu telefonda saklanır; bu sayfada ya da başka yerde hiçbir gizli bilgi yoktur.</p>
+</section>
+<section id="uret" hidden>
+  <label for="tn">Müşterinin ekranındaki Talep no</label>
+  <input id="tn" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="000 000">
+  <button id="tnOk">Kod üret</button>
+  <div id="sonuc" hidden><div class="kod" id="kod"></div><p class="s" id="kodNot"></p><button class="g" id="kopya">Kodu kopyala</button></div>
+  <div class="err" id="tnErr" hidden></div>
+  <button class="g" id="cik" style="margin-top:28px">Bayi kodunu bu telefondan sil</button>
+</section>
+<script>
+var RS = (function () {
+  var K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+  function ror(x, n) { return (x >>> n) | (x << (32 - n)); }
+  function u8(s) { s = unescape(encodeURIComponent(s)); var a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
+  function sha(m) {
+    var h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    var l = m.length, n = ((l + 9 + 63) >> 6) << 6, p = new Uint8Array(n), w = new Array(64), i, o;
+    p.set(m); p[l] = 0x80; var bl = l * 8; p[n - 4] = bl >>> 24; p[n - 3] = bl >>> 16; p[n - 2] = bl >>> 8; p[n - 1] = bl;
+    for (o = 0; o < n; o += 64) {
+      for (i = 0; i < 16; i++) w[i] = (p[o + 4 * i] << 24) | (p[o + 4 * i + 1] << 16) | (p[o + 4 * i + 2] << 8) | p[o + 4 * i + 3];
+      for (i = 16; i < 64; i++) { var s0 = ror(w[i - 15], 7) ^ ror(w[i - 15], 18) ^ (w[i - 15] >>> 3), s1 = ror(w[i - 2], 17) ^ ror(w[i - 2], 19) ^ (w[i - 2] >>> 10); w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0; }
+      var a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], hh = h[7];
+      for (i = 0; i < 64; i++) {
+        var S1 = ror(e, 6) ^ ror(e, 11) ^ ror(e, 25), ch = (e & f) ^ (~e & g), t1 = (hh + S1 + ch + K[i] + w[i]) | 0;
+        var S0 = ror(a, 2) ^ ror(a, 13) ^ ror(a, 22), mj = (a & b) ^ (a & c) ^ (b & c), t2 = (S0 + mj) | 0;
+        hh = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      h[0] = (h[0] + a) | 0; h[1] = (h[1] + b) | 0; h[2] = (h[2] + c) | 0; h[3] = (h[3] + d) | 0; h[4] = (h[4] + e) | 0; h[5] = (h[5] + f) | 0; h[6] = (h[6] + g) | 0; h[7] = (h[7] + hh) | 0;
+    }
+    var out = new Uint8Array(32); for (i = 0; i < 8; i++) { out[4 * i] = h[i] >>> 24; out[4 * i + 1] = h[i] >>> 16; out[4 * i + 2] = h[i] >>> 8; out[4 * i + 3] = h[i]; }
+    return out;
+  }
+  function hmac(key, msg) {
+    if (key.length > 64) key = sha(key);
+    var k = new Uint8Array(64), ip = new Uint8Array(64 + msg.length), op = new Uint8Array(96), i; k.set(key);
+    for (i = 0; i < 64; i++) { ip[i] = k[i] ^ 0x36; op[i] = k[i] ^ 0x5c; }
+    ip.set(msg, 64); op.set(sha(ip), 64); return sha(op);
+  }
+  function pbkdf2(pw, salt, iter) {
+    var s = new Uint8Array(salt.length + 4), u, t, i, j; s.set(salt); s[s.length - 1] = 1;
+    u = hmac(pw, s); t = u.slice ? u.slice() : new Uint8Array(u);
+    for (i = 1; i < iter; i++) { u = hmac(pw, u); for (j = 0; j < 32; j++) t[j] ^= u[j]; }
+    return t;
+  }
+  var SALT = 'gelecek-18-sifirla-v1', ITER = 20000;
+  /* Anahtar = PBKDF2(bayi kodu, sabit tuz). Uygulamada bayi kodu yoktur; RS_KEY_ENC bu anahtarın maskelenmiş halidir
+     (scripts/bayi-anahtar.mjs bayi kodundan üretip buraya yazar). RS_KEY_ENC boşsa (henüz gömülmediyse) geçici olarak
+     BAYI_H özetinden türetilir: çalışır ama sayfadaki özetten hesaplanabildiği için gerçek koruma değildir. */
+  function maske() { return sha(u8('gelecek-rs-maske-v1')); }
+  function unmask(hx) { var m = maske(), o = new Uint8Array(32); for (var i = 0; i < 32; i++) o[i] = parseInt(hx.substr(i * 2, 2), 16) ^ m[i]; return o; }
+  function derive(pwText) {
+    var pw = u8(pwText), salt = u8(SALT);
+    var fall = function () { return pbkdf2(pw, salt, ITER); };
+    try {
+      if (window.crypto && crypto.subtle && crypto.subtle.importKey) return crypto.subtle.importKey('raw', pw, 'PBKDF2', false, ['deriveBits'])
+        .then(function (k) { return crypto.subtle.deriveBits({ name: 'PBKDF2', salt: salt, iterations: ITER, hash: 'SHA-256' }, k, 256); })
+        .then(function (b) { return new Uint8Array(b); }).catch(fall);
+    } catch (e) {}
+    return Promise.resolve(fall());
+  }
+  /** Dönen: 32 baytlık anahtar (Promise). bayiH yalnız geçici kipte kullanılır */
+  function key(bayiH) {
+    if (typeof RS_KEY_ENC === 'string' && /^[0-9a-f]{64}$/.test(RS_KEY_ENC)) return Promise.resolve(unmask(RS_KEY_ENC));
+    return derive(bayiH);
+  }
+  function u32(m) { return ((m[0] << 24) | (m[1] << 16) | (m[2] << 8) | m[3]) >>> 0; }
+  function six(n) { return ('000000' + (n % 1000000)).slice(-6); }
+  function hex(a) { var t = ''; for (var i = 0; i < a.length; i++) t += ('0' + a[i].toString(16)).slice(-2); return t; }
+  return {
+    key: key, derive: derive, maske: maske, gomulu: function () { return typeof RS_KEY_ENC === 'string' && /^[0-9a-f]{64}$/.test(RS_KEY_ENC); },
+    /** bayi aracı sayfası: anahtar doğrudan bayi kodundan */
+    keyFromCode: function (kod) { return derive('gelecek-bayi-anahtar:' + kod); },
+    /** metnin SHA-256 özeti (hex) */
+    shaHex: function (t) { return hex(sha(u8(t))); },
+    /** gün: UTC, yyyymmdd (bayinin telefonuyla müşterinin cihazı aynı günü görür) */
+    day: function (d) { d = d || new Date(); return d.getUTCFullYear() + ('0' + (d.getUTCMonth() + 1)).slice(-2) + ('0' + d.getUTCDate()).slice(-2); },
+    /** cihaz kimliği + gün → 6 haneli talep no */
+    talep: function (devId, day) { return six(u32(sha(u8(devId + '|' + day)))); },
+    /** anahtar + talep no + gün → 6 haneli sıfırlama kodu */
+    kod: function (k, talep, day) { return six(u32(hmac(k, u8(String(talep) + '|' + day)))); }
+  };
+})();
+var RS_KEY_ENC = '';
+var BAYI_H = 'f63d5c7e76e8716312bb06d8a4f993ff109fc87c2126e57052e0c686b44c7e10', KEY_MODE = 'hash';
+(function () {
+  var $ = function (i) { return document.getElementById(i); };
+  function norm(c) { return String(c || '').trim().toUpperCase().replace(/[\s_]/g, '').replace(/^(\w{4})-?(\w{4})-?(\w{4})$/, '$1-$2-$3'); }
+  function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} return null; }
+  var KOD = ls('bayiKod');
+  function dogru(c) { return RS.shaHex('gelecek-bayi:' + norm(c)) === BAYI_H; }
+  function goster() { var ok = KOD && dogru(KOD); $('giris').hidden = !!ok; $('uret').hidden = !ok; if (!ok && KOD) { ls('bayiKod', null); KOD = null; } if (ok) $('tn').focus(); }
+  $('bkOk').onclick = function () {
+    var c = norm($('bk').value);
+    if (!dogru(c)) { $('bkErr').textContent = 'Bayi kodu yanlış'; $('bkErr').hidden = false; return; }
+    KOD = c; ls('bayiKod', c); $('bk').value = ''; $('bkErr').hidden = true; goster();
+  };
+  $('bk').onkeydown = function (e) { if (e.key === 'Enter') $('bkOk').click(); };
+  $('tn').oninput = function () { var d = this.value.replace(/\D/g, '').slice(0, 6); this.value = d.length > 3 ? d.slice(0, 3) + ' ' + d.slice(3) : d; $('sonuc').hidden = true; $('tnErr').hidden = true; };
+  $('tn').onkeydown = function (e) { if (e.key === 'Enter') $('tnOk').click(); };
+  $('tnOk').onclick = function () {
+    var t = $('tn').value.replace(/\D/g, '');
+    if (t.length !== 6) { $('tnErr').textContent = 'Talep no 6 haneli olmalı'; $('tnErr').hidden = false; return; }
+    if (!KOD || !dogru(KOD)) return goster();
+    (KEY_MODE === 'code' ? RS.keyFromCode(norm(KOD)) : RS.key(BAYI_H)).then(function (k) {
+      var day = RS.day();
+      $('kod').textContent = RS.kod(k, t, day).replace(/^(\d{3})(\d{3})$/, '$1 $2');
+      $('kodNot').textContent = 'Talep ' + t.slice(0, 3) + ' ' + t.slice(3) + ' · ' + day.slice(6) + '.' + day.slice(4, 6) + '.' + day.slice(0, 4) + ' (UTC) günü ve tek sefer geçerli.';
+      $('sonuc').hidden = false; $('tnErr').hidden = true;
+    });
+  };
+  $('kopya').onclick = function () { var v = $('kod').textContent.replace(/\s/g, ''); try { navigator.clipboard.writeText(v); $('kopya').textContent = 'Kopyalandı'; setTimeout(function () { $('kopya').textContent = 'Kodu kopyala'; }, 1500); } catch (e) {} };
+  $('cik').onclick = function () { ls('bayiKod', null); KOD = null; $('sonuc').hidden = true; goster(); };
+  goster();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('bayi-sw.js', { scope: './bayi' }).catch(function () {});
+})();
+</script></main></body></html>
