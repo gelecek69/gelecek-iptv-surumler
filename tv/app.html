@@ -1,4 +1,4 @@
-<script>window.__tvBuilt="2.1.58";</script>
+<script>window.__tvBuilt="2.1.59";</script>
 <title>Gelecek IPTV</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -684,8 +684,13 @@ html.is-android body.ui2.tvc .h-brand { grid-area: brand; align-self: center; }
 html.is-android body.ui2.tvc .h-search { grid-area: search; width: 100%; max-width: 640px; justify-self: end; height: 44px; }
 html.is-android body.ui2.tvc .h-tiles { grid-area: tiles; justify-self: center; }
 html.is-android body.ui2.tvc .h-strips { grid-area: strips; justify-self: center; }
-html.is-android body.ui2.tvc .h-acc { grid-area: acc; }
-html.is-android body.ui2.tvc .h-links { grid-area: links; }
+html.is-android body.ui2.tvc .h-acc { grid-area: acc; justify-self: center; margin-top: 0; width: min(960px, 100%); }
+html.is-android body.ui2.tvc .h-links { grid-area: links; justify-self: center; width: min(960px, 100%); }
+/* liste seçme kutusu + ≡ düğmesi menüyle aynı hizada, aynı genişlikte ortada tek blok; boşluk yukarı */
+html.is-android body.ui2.tvc .h-acc { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+html.is-android body.ui2.tvc .h-pl { width: 100%; display: flex; justify-content: center; }
+html.is-android body.ui2.tvc .h-pl .pl-select { width: 100%; max-width: none; margin: 0 auto; flex: 1; }
+html.is-android body.ui2.tvc .h-acc small { text-align: center; }
 @media (max-height: 520px) { html.is-android body.ui2.tvc .h-tile { height: 72px; } }
 @media (max-width: 900px) { html.is-android body.ui2.tvc .h-links button { padding: 7px 5px; gap: 4px; font-size: 12.5px; } html.is-android body.ui2.tvc .h-links button svg { width: 14px; height: 14px; } }
 </style>
@@ -991,15 +996,16 @@ html.is-android body.ui2.tvc .h-links { grid-area: links; }
     '#tzAv { position: fixed; left: 0; top: 0; width: 100%; height: 100%; z-index: 0; }' +
     '#tzp { position: fixed; inset: 0; left: 0; top: 0; right: 0; bottom: 0; z-index: 50; display: none; font-family: inherit; color: #fff; }' +
     'html.tz-open #tzp { display: block; }' +
-    '#tzp .z-osd { position: absolute; left: 0; right: 0; top: 0; padding: 36px 140px 70px; display: flex; flex-direction: column; align-items: center; text-align: center; background: linear-gradient(rgba(0,0,0,.85), rgba(0,0,0,0)); transition: opacity .3s; }' +
-    '#tzp .z-osd .z-l1 { display: flex; align-items: baseline; justify-content: center; max-width: 100%; }' +
+    '#tzp .z-osd { position: absolute; left: 0; right: 0; top: 0; padding: 5vh 6vw 70px; display: flex; flex-direction: column; align-items: flex-start; text-align: left; background: linear-gradient(rgba(0,0,0,.85), rgba(0,0,0,0)); transition: opacity .3s; }' +
+    '#tzp .z-osd .z-l1 { display: flex; align-items: baseline; justify-content: flex-start; max-width: 62%; }' +
+    '#tzp .z-osd .z-l1 .z-sb { margin: 0 0 0 28px; font-size: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 0; }' +
     '#tzp .z-osd .z-no { font-size: 46px; font-weight: 700; color: #ff9f1c; margin-right: 22px; }' +
     '#tzp .z-osd .z-nm { font-size: 42px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
     '#tzp .z-osd .z-sb { font-size: 24px; color: #c9d3df; margin-top: 8px; }' +
-    '#tzp .z-osd .z-tech { font-size: 18px; color: #8fa3bd; margin-top: 6px; letter-spacing: .04em; }' +
+    '#tzp .z-osd .z-tech { position: absolute; top: 5vh; right: 6vw; max-width: 34%; text-align: right; font-size: 16px; line-height: 1.35; color: #8fa3bd; letter-spacing: .02em; }' +
     '#tzp .z-osd .z-ep { font-size: 24px; margin-top: 10px; color: #e8edf3; }' +
     '#tzp .z-osd .z-ep i { font-style: normal; color: #ff9f1c; font-weight: 700; margin-right: 8px; }' +
-    '#tzp .z-osd .z-pb { height: 5px; width: 520px; background: rgba(255,255,255,.25); border-radius: 3px; margin: 8px auto 0; overflow: hidden; }' +
+    '#tzp .z-osd .z-pb { height: 5px; width: 520px; background: rgba(255,255,255,.25); border-radius: 3px; margin: 8px 0 0; overflow: hidden; }' +
     '#tzp .z-osd .z-pb b { display: block; height: 100%; background: #ff9f1c; }' +
     '#tzp .z-bar { position: absolute; left: 0; right: 0; bottom: 0; padding: 70px 70px 40px; background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.85)); transition: opacity .3s; }' +
     '#tzp .z-bar .z-tl { display: flex; align-items: center; font-size: 26px; }' +
@@ -1062,7 +1068,7 @@ html.is-android body.ui2.tvc .h-links { grid-area: links; }
     obj = document.createElement('object'); obj.id = 'tzAv'; obj.setAttribute('type', 'application/avplayer');
     document.body.insertBefore(obj, document.body.firstChild);
     ui = document.createElement('div'); ui.id = 'tzp';
-    ui.innerHTML = '<div class="z-osd"><div class="z-l1"><span class="z-no"></span><span class="z-nm"></span></div><div class="z-sb"></div><div class="z-tech"></div><div class="z-ep"></div></div>' +
+    ui.innerHTML = '<div class="z-osd"><div class="z-l1"><span class="z-no"></span><span class="z-nm"></span><span class="z-sb"></span></div><div class="z-tech"></div><div class="z-ep"></div></div>' +
       '<div class="z-st"></div><div class="z-sub"></div><div class="z-zap"></div><div class="z-tst"></div>' +
       '<div class="z-bar"><div class="z-tl"><span class="z-tc">0:00</span><div class="z-tr"><b></b></div><span class="z-td">0:00</span></div>' +
       '<div class="z-hint"><em style="background:#e84a4a">●</em>Menü <em style="background:#3cb371">●</em>Altyazı aç/kapa <em style="background:#f2c230">●</em>Ekran: <span class="z-ar">Sığdır</span> <em style="background:#fff">◀ ▶</em>' +
@@ -1086,9 +1092,9 @@ html.is-android body.ui2.tvc .h-links { grid-area: links; }
   function state() { try { return av.getState(); } catch (e) { return 'NONE'; } }
 
   // "Ad | 6.5 | Gerilim (2020)" → temiz ad + küçük "★ 6.5 · Gerilim · 2020" etiketi (listedeki gibi)
-  function np(c) { try { return c && c.kind !== 'live' && H().np && H().np(c); } catch (e) { return null; } }
+  function np(c) { try { return c && c.kind !== 'episode' && H().np && H().np(c); } catch (e) { return null; } }
   function cleanName(c) { var n = np(c); return n ? n.title : c.name; }
-  function npMeta(c) { var n = np(c); return n ? [n.rating ? '★ ' + n.rating : '', n.genre, n.year].filter(Boolean).join(' · ') : ''; }
+  function npMeta(c) { var n = np(c); return n && !n.plain ? [n.rating ? '★ ' + n.rating : '', n.genre, n.year].filter(Boolean).join(' · ') : ''; }
   function showOsd(persist) {
     var c = ch; if (!c) return;
     el.no.textContent = c.kind === 'live' || !c.kind ? String(idx + 1) : '';
@@ -2165,7 +2171,9 @@ function fetchText(url) {
 
 /* ================= storage ================= */
 function lsGet(k, d) { try { var v = localStorage.getItem('iptv.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
-function lsSet(k, v) { try { localStorage.setItem('iptv.' + k, JSON.stringify(v)); } catch (e) {} }
+// Kayıt okunamadıysa (TV'de güncelleme sonrası ilk açılışta depolama geç hazırlanabiliyor) bu sürede hiçbir kayıt yazılmaz
+var STORE_HOLD = false;
+function lsSet(k, v) { if (STORE_HOLD) return; try { localStorage.setItem('iptv.' + k, JSON.stringify(v)); } catch (e) {} }
 // Bu cihazda daha önce uygulama verisi var mı (eski sürümden güncelleme) — "Yenilikler" ilk kurulumla güncellemeyi buna göre ayırır
 var YEN_ESKI = false; try { for (var yi = 0; yi < localStorage.length; yi++) { var yk = localStorage.key(yi) || ''; if (yk.indexOf('iptv.') === 0 && yk !== 'iptv.yenSeenVer') { YEN_ESKI = true; break; } } } catch (e) {}
 
@@ -2182,6 +2190,7 @@ function secGet(k, d) {
   return v;
 }
 function secSet(k, v) {
+  if (STORE_HOLD) return;
   var s = seal(JSON.stringify(v));
   if (s) { try { localStorage.setItem('iptv.' + k + '.enc', s); localStorage.removeItem('iptv.' + k); return; } catch (e) {} }
   lsSet(k, v);
@@ -2296,6 +2305,19 @@ var DEMO_M3U = [
 ].join('\n');
 
 var playlists = secGet('playlists', null) || [{ id: DEMO_ID, name: 'Örnek test listesi', url: '' }];
+// Liste kaydı bulunamadı: gerçekten ilk kurulum mu, depolama henüz hazır değil mi? Okunana kadar "ilk kurulum" durumuna geçilmez, kayıt yazılmaz
+(function () {
+  if (playlists.length !== 1 || playlists[0].id !== DEMO_ID || !(TIZEN || (NATIVE && YEN_ESKI))) return;   // Android'de yalnız başka kayıt var da liste yoksa şüphelidir; ilk kurulumda bekleme yok
+  var tries = 0;
+  STORE_HOLD = true;
+  window.__storeHold = true;
+  (function chk() {
+    var has = false; try { has = !!(localStorage.getItem('iptv.playlists') || localStorage.getItem('iptv.playlists.enc')); } catch (e) {}
+    if (has) { try { sessionStorage.setItem('iptv.storeRetry', '1'); } catch (e) {} return location.reload(); }   // kayıt geldi: baştan, doğru verilerle aç
+    if (++tries < (YEN_ESKI ? 8 : 3)) return setTimeout(chk, 500);
+    STORE_HOLD = false; window.__storeHold = false;   // gerçekten ilk kurulum
+  })();
+})();
 var activeId = lsGet('active', playlists[0].id);
 var settings = lsGet('settings', { ua: '', proxy: '' });
 var favs = new Set(lsGet('favs', []));
@@ -2513,6 +2535,7 @@ function buildCatalog() {
     } else live.push(c);
   });
   cat = { live: live, movie: movie, series: series, all: live.concat(movie, series), byKey: byKey, groups: {} };
+  if (NATIVE || TIZEN) setTimeout(slimWarm, 1500);   // TV'de temiz ad + oynatıcı kaydı listesi arka planda hazırlanır; Tamam'a basınca hesap yapılmaz
 }
 /* ================= +18 kilidi ve grup düzeni =================
    +18 / XXX / yetişkin gruplar (ve adında açıkça porno geçenler) kilitliyken hiçbir yerde görünmez
@@ -2897,7 +2920,20 @@ function nameParts(c) {
     var ty = title.match(/\s*\((\d{4})\)\s*$/); if (ty) { if (!year) year = ty[1]; title = title.replace(ty[0], ''); }
     if (title && (rating || year || genre.length)) np = { title: title, rating: rating, year: year, genre: genre.join(', ') };
   }
+  if (!np && c.kind !== 'episode') { var rt = cleanRelease(n); if (rt !== n) np = { title: rt, rating: '', year: '', genre: '', plain: true }; }
   return (c._np = np);
+}
+// Dosya adı gibi gelen başlıklar: "03 Yarış Chinese GP-Yaris-15 Mart 2026-720p.TOD.WEB-DL.AAC.H264-TURG" → "03 Yarış Chinese GP · 15 Mart 2026".
+// Çözünürlük / kaynak / ses / kodek eklerinden itibaren kesilir (sondaki yayıncı grubu da gider). Veri değişmez, arama orijinal adla çalışır.
+var REL_TOK = /(?:^|[\s._\-\[(])(?:2160p|1080[pi]|720p|576p|480p|4k|uhd|web[\s._-]?dl|webrip|bluray|blu-ray|brrip|bdrip|hdtv|hdrip|dvdrip|ddp?[\s._]?\d|dd\+|aac|ac3|eac3|dts|h[\s._]?26[45]|x26[45]|hevc|10bit|remux)(?=$|[\s._\-\])])/i;
+function cleanRelease(n) {
+  var m = REL_TOK.exec(n); if (!m || m.index < 3) return n;
+  var t = n.slice(0, m.index).replace(/[\s._\-]+$/, '');
+  if (t.indexOf(' ') < 0) t = t.replace(/[._]+/g, ' ').trim();
+  var segs = t.split(/\s*-\s*/).filter(Boolean), out = [], seenP = '';
+  segs.forEach(function (sg, i) { var pl = plain(sg); if (i > 0 && seenP.indexOf(pl) > -1) return; seenP += ' ' + pl; out.push(sg); });
+  t = out.join(' · ');
+  return t.length >= 3 ? t : n;
 }
 function npSub(np) { var a = []; if (np.rating) a.push('<span class="tag rate">★ ' + esc(np.rating) + '</span>'); if (np.genre) a.push(esc(np.genre)); if (np.year) a.push(esc(np.year)); return a; }
 var KIND_TAG = { live: 'Canlı', movie: 'Film', series: 'Dizi', episode: 'Bölüm' };
@@ -2910,8 +2946,8 @@ function rowText(c) {
     title = c.name; var np = tvOn() && nameParts(c);
     if (np) title = np.title;
     if (kind === 'all') sub.push('<span class="tag">' + KIND_TAG[c.kind] + '</span>');
-    if (np) sub = sub.concat(npSub(np)); else sub.push(esc(c.group));
-    if (c.year && !np) sub.push(esc(c.year));
+    if (np && !np.plain) sub = sub.concat(npSub(np)); else sub.push(esc(c.group));
+    if (c.year && !(np && !np.plain)) sub.push(esc(c.year));
     if (c.kind === 'series' && c.episodes) sub.push(c.episodes.length + ' bölüm');
     if (c._vers) sub.push('<span class="tag">' + c._vers.length + ' sürüm</span>');
   }
@@ -4086,6 +4122,28 @@ window.__perf = { mark: perfMark, done: function (n) {
     PERF.m.map(function (x) { var d = x[1] - prev; prev = x[1]; return x[0] + ' ' + d; }).join(', ');
   try { if (NATIVE && NATIVE.perf) NATIVE.perf(line); else { var a = lsGet('perfLog', []) || []; a.push(line); lsSet('perfLog', a.slice(-25)); } } catch (e) {}
 } };
+/* Yerel oynatıcıya giden kayıt (JSON metni) öğe başına bir kere hazırlanır ve saklanır (temiz ad + etiket dahil); yalnız favori işareti ve user-agent her seferinde eklenir.
+   Büyük listede (onbinlerce kayıt) bu hesap Tamam'a basınca yapılırsa TV 3-5 sn bekliyordu: arka planda ısıtılır. */
+function slimOf(x, uaJ) {
+  var b = x._sj;
+  if (b === undefined) {
+    var np = x.kind !== 'episode' && nameParts(x);
+    b = x._sj = JSON.stringify({ name: np ? np.title : x.name, url: x.url, group: np && !np.plain ? (['★ ' + (np.rating || '-'), np.genre, np.year].filter(function (z) { return z && z !== '★ -'; }).join(' · ') || x.group) : x.group, logo: x.logo, referrer: x.referrer, kind: x.kind || 'live', series: x.seriesName || '', season: x.season || 0, ep: x.ep || 0, title: x.title || '', plId: (activePl() || {}).id || '', key: x.key }).slice(0, -1);
+  }
+  // sürümler (aynı filmin kaliteleri) katalog sonradan birleşince oluşur: önbelleğe girmez
+  return b + ',"ua":' + (x.ua ? JSON.stringify(x.ua) : uaJ) + ',"fv":' + (favOf(x) ? 1 : 0) +
+    (x._vers ? ',"alts":' + JSON.stringify(x._vers.slice(0, 8).map(function (v) { return { name: v.name, url: v.url, label: verLabel(v), key: v.key }; })) : '') + '}';
+}
+var slimTimer = 0, slimAll = null;
+function slimWarm() {
+  clearTimeout(slimTimer); var all = cat.all, i = 0, gen = cat;
+  (function step() {
+    if (gen !== cat) return;
+    var t = performance.now();
+    while (i < all.length && performance.now() - t < 8) { var x = all[i++]; if (x._sj === undefined) { try { slimOf(x, '""'); } catch (e) {} } }
+    if (i < all.length) slimTimer = setTimeout(step, 30);
+  })();
+}
 function play(c, list) {
   if (!c) return;
   perfStart(c);
@@ -4117,12 +4175,16 @@ function play(c, list) {
     var net = '', light = false; try { net = NATIVE.connectionType ? NATIVE.connectionType() : ''; } catch (e) {}
     light = net === 'mobil' || (net === 'wifi' && LIGHT_NET);
     var ci = list.indexOf(c), st = 0, en = list.length;
-    var toSlim = function (x) { var np = x.kind !== 'live' && x.kind !== 'episode' && nameParts(x); return { name: np ? np.title : x.name, url: x.url, group: np ? ['★ ' + (np.rating || '-'), np.genre, np.year].filter(function (z) { return z && z !== '★ -'; }).join(' · ') || x.group : x.group, logo: x.logo, ua: x.ua || settings.ua, referrer: x.referrer, kind: x.kind || 'live', series: x.seriesName || '', season: x.season || 0, ep: x.ep || 0, title: x.title || '', plId: (activePl() || {}).id || '', key: x.key, fv: favOf(x) ? 1 : 0, alts: x._vers ? x._vers.slice(0, 8).map(function (v) { return { name: v.name, url: v.url, label: verLabel(v), key: v.key }; }) : undefined }; };
+    var uaJ = JSON.stringify(settings.ua || '');
+    var toSlim = function (x) { return slimOf(x, uaJ); };
     var part = list.slice(st, en).map(function (x) { return light ? (lightPick(x) || x) : x; });
     perfMark('liste hazırlandı (' + part.length + ' kayıt)');
     var shown = part[ci - st];
     if (light && shown !== c) { toast((net === 'mobil' ? 'Mobil veri' : 'Wi-Fi') + ': “' + c.name + '” yerine “' + shown.name + '” açıldı (RAW / 4K çok veri ister)'); }
-    var json = JSON.stringify(part.map(toSlim));
+    // aynı liste + aynı favori sayısı + aynı user-agent: bir önceki Tamam'daki hazır metin aynen kullanılır
+    var jk = part.length + '|' + (part[0] && part[0].key) + '|' + (part[part.length - 1] && part[part.length - 1].key) + '|' + favs.size + '|' + uaJ + '|' + (light ? 1 : 0) + '|' + (activePl() || {}).id;
+    var json = (slimAll && slimAll.k === jk) ? slimAll.j : '[' + part.map(toSlim).join(',') + ']';
+    slimAll = { k: jk, j: json };
     perfMark('aktarım hazır');
     NATIVE.play(json, ci - st);
     perfMark('yerel oynatıcı çağrıldı'); window.__perf.done('çağrı bitti');
@@ -5173,6 +5235,18 @@ $('btnSettings').onclick = openModal;
    Her sürüme sade Türkçe kısa maddeler. Yeni sürüm eklerken listenin BAŞINA yaz (CI son sürümün maddelerini surum.json'a koyar:
    güncelleme sorulurken pencerede görünür). Güncelleme sonrası ilk açılışta bir kez "Yenilikler" penceresi çıkar. */
 var YENILIKLER = /*YEN*/[
+ { "v": "2.1.59", "n": [
+  "Film ve dizi açılışı hızlandı: yedekleme ve liste hazırlığı artık oynatmayı beklemiyor.",
+  "Mecool gibi kutularda güncelleme yeniden yazıldı: uygulama artık kurulum sırasında kapatılmıyor.",
+  "Güncelleme daha önce başarısız olduysa, elle kurma yolu (Durmaya zorla, Downloader 5739157) önce gösteriliyor.",
+  "Samsung: güncellemeden sonra listeler ve hesap bilgisi bir an boş görünmüyor; kayıtlar okunana kadar bekleniyor.",
+  "Ana sayfada liste seçme kutusu menüyle aynı hizada ve aynı genişlikte; alttaki boşluk azaldı.",
+  "Oynatıcıda puan, tür ve yıl başlığın sağında aynı satırda; bağlantı ve ses bilgisi sağ üst köşede küçük yazılıyor.",
+  "TV ekranının kenarlarından taşan yazılar için kenar boşluğu eklendi.",
+  "Dosya adı gibi başlıklar (720p, WEB-DL, kodek, yayıncı) temizleniyor; arama özgün adla da çalışıyor.",
+  "Oynatıcıda ◀ ▶ her zaman sarıyor: alttaki çubuğa takılmıyor. Basılı tutunca sarma hızlanıyor, hedef süre ekranda.",
+  "Canlı yayında ◀ ▶ 'Canlı yayında sarma yok' diyor."
+ ] },
  { "v": "2.1.58", "n": [
   "Oynatıcıda üst bilgi alanı küçüldü: tuş açıklamaları en üstte tek ince satırda, bilgi satırları sıkışık.",
   "Android TV ve kutularda ortadaki geri sar / durdur / ileri sar düğmeleri kalktı; ◀ ▶ sarar, OK durdurur.",
@@ -6149,9 +6223,9 @@ function renderStrips() {
     stripLists[st.id] = st.items;
     return '<div class="h-strip"><h3>' + st.t + '</h3><div class="h-row">' + st.items.map(function (c, i) {
       var p = posGet(c), pct = p && p.d ? Math.min(100, Math.round(p.t / p.d * 100)) : 0;
-      var snp = c.kind !== 'episode' && c.kind !== 'live' && nameParts(c);
+      var snp = c.kind !== 'episode' && nameParts(c);
       var nm = c.kind === 'episode' ? (c.seriesName || c.name) : snp ? snp.title : c.name;
-      var sub = snp && !p ? [snp.rating ? '★ ' + snp.rating : '', snp.genre, snp.year].filter(Boolean).join(' · ') :  c.kind === 'episode' ? 'S' + (c.season || 1) + (c.ep ? ' · ' + c.ep + '. bölüm' : '') + (p ? ' · ' + fmtTime(p.t) : '')
+      var sub = snp && !snp.plain && !p ? [snp.rating ? '★ ' + snp.rating : '', snp.genre, snp.year].filter(Boolean).join(' · ') :  c.kind === 'episode' ? 'S' + (c.season || 1) + (c.ep ? ' · ' + c.ep + '. bölüm' : '') + (p ? ' · ' + fmtTime(p.t) : '')
         : p ? fmtTime(p.t) + (p.d ? ' / ' + fmtTime(p.d) : '') : (c.kind === 'live' ? (EPG_ON && epgNow(c) ? epgNow(c).t : c.group || '') : c.kind === 'series' ? 'Dizi' : c.group || '');
       return '<button type="button" class="h-it" data-hs="' + st.id + '" data-hi="' + i + '"><span class="hi-l">' + (c.logo && LOGOS ? '<img loading="lazy" alt="" src="' + esc(c.logo) + '" onerror="this.remove()">' : esc(initials(nm))) + '</span>' +
         '<span class="hi-t"><b>' + esc(nm) + '</b><small>' + esc(sub) + '</small></span>' + (pct ? '<i class="hi-p" style="width:' + pct + '%"></i>' : '') + '</button>';
@@ -6354,16 +6428,20 @@ window.__iptvRestore = function (json) {
   location.reload();
 };
 if (NATIVE && NATIVE.yedekYaz) {
-  var yedekSon = '';
+  // Yedek açılışı / oynatmayı hiç bekletmez: değişiklikten 30 sn sonra tek sefer, yalnız gerçekten değiştiyse (izleme konumu / son izlenenler tek başına tetiklemez; en geç 30 dk'da bir yazılır)
+  var yedekSig = '', yedekT = 0, yedekZ = 0;
   var yedekHasLists = function () { return playlists.some(function (p) { return p.id !== DEMO_ID; }); };
-  var yedekTur = function () {
-    if (!yedekHasLists()) return;
-    var s = yedekSnap(); if (s === yedekSon) return;
-    yedekSon = s; try { NATIVE.yedekYaz(s); } catch (e) {}
+  var yedekSigOf = function () { var o = []; try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i) || ''; if (k.indexOf('iptv.') !== 0 || /\.(pos|recents|last|lastEp|yenSeenVer|sched)$/.test(k)) continue; o.push(k + localStorage.getItem(k).length); } } catch (e) {} return o.sort().join(','); };
+  var yedekYazNow = function () {
+    yedekT = 0; if (!yedekHasLists() || TIZEN_BUSY()) return;
+    var sg = yedekSigOf(); if (sg === yedekSig && Date.now() - yedekZ < 1800e3) return;
+    yedekSig = sg; yedekZ = Date.now(); try { NATIVE.yedekYaz(yedekSnap()); } catch (e) {}
   };
+  var TIZEN_BUSY = function () { return !!(playing && NATIVE && document.hidden); };   // oynatıcı açıkken (sayfa arka planda) hiç iş yapma
+  var yedekTur = function () { if (!yedekT) yedekT = setTimeout(yedekYazNow, 30000); };
   setTimeout(function () { if (!yedekHasLists()) { try { NATIVE.yedekKontrol(); } catch (e) {} } else { yedekTur(); setTimeout(function () { try { NATIVE.yedekSor(); } catch (e) {} }, 15000); } }, 7000);
-  setInterval(yedekTur, 180000);
-  window.addEventListener('pagehide', yedekTur); window.__yedekTur = yedekTur;
+  setInterval(yedekTur, 300000);
+  window.__yedekTur = yedekTur; window.__yedekNow = yedekYazNow;
 }
 window.__iptvBackKey = function () {
   if (CTX) { ctxClose(); return true; }
