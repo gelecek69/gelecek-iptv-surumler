@@ -115,7 +115,7 @@ var RS_KEY_ENC = '';
 var BAYI_H = 'efcf9a44f66677733ab28f3bc89a0e91dcd50f03ec9a5a4d288aad338da06eda', KEY_MODE = 'code';
 (function () {
   var $ = function (i) { return document.getElementById(i); };
-  function norm(c) { return String(c || '').trim().toUpperCase().replace(/[\s_]/g, '').replace(/^(\w{4})-?(\w{4})-?(\w{4})$/, '$1-$2-$3'); }
+  function norm(c) { return String(c || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^([A-Z0-9]{4})([A-Z0-9]{4})([A-Z0-9]{4})$/, '$1-$2-$3'); }
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} return null; }
   var KOD = ls('bayiKod');
   function dogru(c) { return RS.shaHex('gelecek-bayi:' + norm(c)) === BAYI_H; }

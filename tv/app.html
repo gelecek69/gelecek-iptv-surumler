@@ -1,4 +1,4 @@
-<script>window.__tvBuilt="2.1.62";</script>
+<script>window.__tvBuilt="2.1.63";</script>
 <title>Gelecek IPTV</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -666,6 +666,9 @@ html body.ui2.tvc .tv-keys span { flex: none; }
 /* Kumandalı cihazlar (Android TV, kutular, Samsung): odaktaki öğe kalın turuncu çerçeveli; ekranda yalnız TEK odak çerçevesi (liste odakta değilken seçili satır çerçevesiz),
    oynayan öğe çerçeveden farklı: yeşil kenar + ▶ */
 body.tvfocus :focus-visible { outline: 4px solid var(--tally); outline-offset: -4px; }
+/* Kumandalı cihazlar (Android TV, kutular, Samsung): tüm düğmeler aynı (lacivert zemin, beyaz yazı); seçili olan YALNIZ sarı kalın çerçeveyle belli olur, içi sarı dolu düğme yok */
+body.tvfocus .btn, body.tvfocus .btn.ghost { background: #12284a; color: #fff; border: 1px solid #2b4570; }
+body.tvfocus .btn:focus-visible, body.tvfocus .btn.ghost:focus-visible, body.tvfocus .btn:focus, body.tvfocus .btn.ghost:focus { background: #1a3a6a; color: #fff; outline: 4px solid var(--tally); outline-offset: -4px; }
 body.tvfocus .list:not(:focus):not(:focus-within) .ch.sel { box-shadow: none; background: none; }
 /* kapsayıcılar (liste ızgarası, şeritler, pencere gövdesi) odak çerçevesi göstermez: çerçeve yalnız seçili afiş / satırda */
 body.tvfocus #list:focus, body.tvfocus #list:focus-visible, body.tvfocus .list:focus-visible, body.tvfocus .home:focus-visible, body.tvfocus .rundown:focus-visible, body.tvfocus .sheet:focus-visible, body.tvfocus .modal:focus-visible, body.tvfocus .app:focus-visible { outline: none; }
@@ -679,6 +682,13 @@ html.is-android body.ui2.tvc:not(.is-fs) .tvsb { display: block; position: absol
 .tvsb i { position: absolute; left: 0; right: 0; top: 0; border-radius: 4px; background: var(--tally); }
 /* Android TV: taşma payı (overscan) ve ana sayfa. Hiçbir öğe ekranın kenarına yapışmaz; menü tek satıra sığar; şeritler (İzlemeye devam et...) görünür kalır. */
 html.is-android body.ui2.tvc .rundown { padding: 0 3vw 1.5vh 2.5vw; box-sizing: border-box; }
+/* Android TV liste ekranı: kenarlarda TV taşma payı (%5), arama kutusu en üst satırda başlığın sağında, "Gruplar" kutusu alt satırda kalan genişliği doldurur (Samsung düzeni ayrı, değişmedi) */
+html.is-android body.ui2.tvc.u-list:not(.is-fs) .rundown { grid-template-columns: max-content minmax(0, 1fr) auto; padding: 1.5vh 5vw 1.5vh 5vw; }
+html.is-android body.ui2.tvc .u2-head { grid-column: 1; grid-row: 1; }
+html.is-android body.ui2.tvc .search { grid-column: 2 / -1; grid-row: 1; padding: 0 0 0 14px; width: 100%; box-sizing: border-box; align-self: center; }
+html.is-android body.ui2.tvc .search input { width: 100%; box-sizing: border-box; }
+html.is-android body.ui2.tvc .u2-chips { grid-column: 1 / 3; grid-row: 2; padding: 0 8px 6px 14px; }
+html.is-android body.ui2.tvc .tv-keys { top: auto; bottom: 2px; right: 5vw; background: rgba(8,18,31,.82); border-radius: 6px; padding: 2px 8px; pointer-events: none; z-index: 3; }
 html.is-android body.ui2.tvc .home { justify-content: flex-start; padding: 2.5vh 3vw 1.5vh; gap: 12px; box-sizing: border-box; }
 html.is-android body.ui2.tvc .h-brand { position: static; align-self: flex-start; flex: none; }   /* akışta: arama kutusu ve kutular logonun altında kalır, üst üste binmez */
 html.is-android body.ui2.tvc .h-tiles { width: min(960px, 100%); align-self: center; }
@@ -2596,7 +2606,7 @@ function buildCatalog() {
   data.channels.forEach(function (c) {
     byKey[c.key] = c;
     var ga = gAdult[c.group]; if (ga === undefined) ga = gAdult[c.group] = isAdultGroup(c.group);
-    c.adult = ga || ADULT_NAME.test(String(c.name).toLowerCase());
+    c.adult = ga || ADULT_NAME.test(String(c.name).toLowerCase()) || !!(c.seriesName && ADULT_NAME.test(String(c.seriesName).toLowerCase()));
     if (c.kind === 'movie') movie.push(c);
     else if (c.kind === 'series') series.push(c);
     else if (c.kind === 'episode') {
@@ -2610,7 +2620,8 @@ function buildCatalog() {
         s = smap[sk] = { name: c.seriesName || c.name, group: bg, logo: c.logo, kind: 'series', episodes: [], key: M3U.hashKey('series|' + sk), url: '', adult: c.adult };
         series.push(s); byKey[s.key] = s;
       }
-      if (c.adult) s.adult = true;
+      if (c.adult || ADULT_NAME.test(String(s.name).toLowerCase())) s.adult = true;
+      if (s.adult) c.adult = true;   // dizi +18 ise bölümleri de +18 (son izlenenler / devam et / oynatıcı listesi)
       c.parentKey = s.key; c.seriesName = s.name; s.episodes.push(c);
       if (!s.logo && c.logo) s.logo = c.logo;
     } else live.push(c);
@@ -2623,7 +2634,7 @@ function buildCatalog() {
    (liste, arama, Tüm, son izlenenler, favoriler); grup listesinin en altında "🔒 +18" durur, şifreyle açılır.
    Açık kalma: program kapanana ya da "Kilitle"ye basılana kadar. Şifre cihazda tuzlu SHA-256 olarak saklanır. */
 var ADULT_GRP = /(^|[^a-z0-9])(xxx|adult|adults|\+ ?18|18 ?\+|porn|porno|erotik|erotic|yeti[sş]kin|seks|sex|brazzers|playboy|hustler|redlight|virtual ?taboo|vr ?180|onlyfans|for adults)([^a-z0-9]|$)/i;
-var ADULT_NAME = /(^|[^a-z0-9])(xxx|porn|porno|brazzers|virtualtaboo|onlyfans|hustler)([^a-z0-9]|$)/i;
+var ADULT_NAME = /(^|[^a-z0-9])(xxx|porn|porno|brazzers|virtual ?taboo|vr ?porn|onlyfans|hustler|playboy|bangbros|reality ?kings|naughty ?america|vr ?bangers|wankz|nubiles|blacked|tushy|vixen|adults? only|\+ ?18|18 ?\+)([^a-z0-9]|$)/i;   // sade 'sex' yok: Sex Education gibi diziler gizlenmesin
 function isAdultGroup(g) { return ADULT_GRP.test(String(g || '').toLocaleLowerCase('tr')); }
 var adultOpen = false;
 var GRPSORT = lsGet('grpSort', '');   // '' listedeki sıra · 'az' A→Z · 'za' Z→A
@@ -5323,6 +5334,16 @@ $('btnSettings').onclick = openModal;
    Her sürüme sade Türkçe kısa maddeler. Yeni sürüm eklerken listenin BAŞINA yaz (CI son sürümün maddelerini surum.json'a koyar:
    güncelleme sorulurken pencerede görünür). Güncelleme sonrası ilk açılışta bir kez "Yenilikler" penceresi çıkar. */
 var YENILIKLER = /*YEN*/[
+ { "v": "2.1.63", "n": [
+  "Ana sayfada çerçeveli kutu ile Tamam'ın açtığı kutu artık aynı (Film çerçeveliyken Canlı açılması düzeldi).",
+  "Pencerelerde ◀▶ ile Kapat ve Vazgeç düğmelerine geçilir; Geri tuşu her pencereyi kapatır ve odağı açan düğmeye verir.",
+  "Bayi kodu tireli ya da tiresiz, büyük ya da küçük harfle yazılabilir. Şifre ve bayi kodu pencerelerinde kutuya hemen odaklanılır ve sayısal klavye açılır; Tamam şifreyi gönderir.",
+  "Kumandalı cihazlarda (Android TV, kutular, Samsung) tüm düğmeler lacivert zeminli, beyaz yazılı; seçili olan yalnız sarı çerçeveyle belli olur.",
+  "Güncelleme bitince uygulama kendiliğinden açılır (cihaz izin verirse) ve Yenilikler çıkar.",
+  "Film açılışını yavaşlatan çözücü ısıtma kaldırıldı; DNS ön çözümleme arka planda. Açılış kaydına arayüz ve dinleyici adımları eklendi; QR'daki kısa kayıtta adımlar kesilmiyor.",
+  "Android TV liste ekranı: kenarlarda %5 taşma payı, arama kutusu en üst satırda başlığın sağında, Gruplar kutusu alt satırı dolduruyor.",
+  "+18 kilidi: adında +18 / VirtualTaboo gibi işaretler geçen diziler ve filmler kilitliyken Tümü, arama, son izlenenler ve favorilerde görünmez."
+ ] },
  { "v": "2.1.62", "n": [
   "Film açılışı hızlandı: oynatıcıya önce yalnız seçtiğin filmin çevresi gidiyor, tam liste oynatma başlayınca arkadan geliyor. Yayın adresi önceden çözülüyor, görüntü çözücüler önceden ısıtılıyor.",
   "Açılış kaydı ayrıntılandı (kapsayıcı, çözücüler, ilk ses, tampon). Yavaşlık sürerse Ayarlar'daki hata kaydında nerede beklediği görünür.",
@@ -5936,7 +5957,7 @@ $('errQr').onclick = function () {
   var oi = t.indexOf('Açılış ölçümleri');
   if (oi > -1) {
     var dev = t.split('\n').filter(function (l) { return /^(Cihaz|Android|Uygulama:|WebView|RAM|Uygulama bellek|Önceki açılışta|Sistem kaydı)/.test(l); }).join('\n');
-    var ol = t.slice(oi).split('\n'), oh = ol.shift();
+    var ol = t.slice(oi).split('\n').map(function (l) { return l.replace(/ ms(?=,| \||$)/g, '').replace(/(\d) ms/g, '$1'); }), oh = ol.shift();   // QR'da yer kazanmak için " ms" yazıları kısaltılır; adımların hiçbiri atılmaz
     for (var j = 0; j < 12; j++) { body = (dev ? dev + '\n\n' : '') + oh + '\n' + ol.join('\n'); url = 'https://wa.me/?text=' + encodeURIComponent(head + body); if (url.length <= 2600 || ol.length < 2) break; ol.shift(); }
   } else {
     for (var i = 0; i < 40; i++) { url = 'https://wa.me/?text=' + encodeURIComponent(head + body); if (url.length <= 1700 || body.length < 200) break; body = body.slice(0, Math.floor(body.length * 0.85)); }
@@ -5971,13 +5992,16 @@ function bayiTap() {
   var now = Date.now(); bayiTaps = now - bayiTapT < 1500 ? bayiTaps + 1 : 1; bayiTapT = now;
   if (bayiTaps >= 5) { bayiTaps = 0; bayiOpen(); }
 }
+/* Bayi kodu: tire, boşluk, büyük / küçük harf fark etmez (XXXX-XXXX-XXXX = xxxxxxxxxxxx) */
+function bayiNorm(v) { var x = String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return /^[A-Z0-9]{12}$/.test(x) ? x.replace(/^(.{4})(.{4})(.{4})$/, '$1-$2-$3') : x; }
 function bayiOpen() {
   $('bayiErr').hidden = true; $('bayiCode').value = '';
   $('bayiF').hidden = BAYI;
   $('bayiTitle').textContent = BAYI ? 'Bayi modu açık' : 'Bayi girişi';
   $('bayiMsg').textContent = BAYI ? 'Bu cihazda paylaşma düğmeleri görünüyor. Kapatırsan düğmeler gizlenir; yeniden açmak için kodu tekrar girersin.' : 'Paylaşma düğmeleri yalnızca bayi kodu girilen cihazda görünür.';
   $('bayiYes').textContent = BAYI ? 'Bayi modunu kapat' : 'Aç';
-  $('bayiDlg').hidden = false; (BAYI || tvOn() ? $('bayiYes') : $('bayiCode')).focus();
+  $('bayiDlg').hidden = false;
+  if (BAYI) $('bayiYes').focus(); else { $('bayiCode').focus(); if (tvOn()) tvStartTyping($('bayiCode')); }
 }
 $('appVer').addEventListener('click', bayiTap);
 $('hlVer').addEventListener('click', bayiTap);   // ana sayfa şeridindeki sürüm: 5 kez bas / Tamam (bayi)
@@ -5986,7 +6010,7 @@ $('bayiNo').onclick = function () { $('bayiDlg').hidden = true; };
 $('bayiCode').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); $('bayiYes').click(); } };
 $('bayiYes').onclick = function () {
   if (BAYI) { BAYI = false; lsSet('bayi', false); $('bayiDlg').hidden = true; renderPlRows(); try { renderAdultHint(); } catch (e) {} return toast('Bayi modu kapatıldı'); }
-  var c = $('bayiCode').value.trim().toUpperCase().replace(/[\s_]/g, '').replace(/^(\w{4})-?(\w{4})-?(\w{4})$/, '$1-$2-$3');
+  var c = bayiNorm($('bayiCode').value);
   if (!CAN_LOCK) { $('bayiErr').textContent = 'Bu cihazda açılamıyor.'; $('bayiErr').hidden = false; return; }
   sha('gelecek-bayi:' + c).then(function (h) {
     if (h !== BAYI_H) { $('bayiErr').textContent = 'Kod yanlış.'; $('bayiErr').hidden = false; return $('bayiCode').select(); }
@@ -6377,7 +6401,17 @@ function renderHome() {
   if (listLoading) bits.unshift('Kanallar yükleniyor…');
   renderStrips();
   $('hAcc').textContent = bits.join(' · ');
+  homeFocusSync();
 }
+/* Ana sayfa açılış odağı: görünen "seçili" kutu (son kalınan tür) ile gerçek odak aynı olsun. Liste sonradan yüklenip seçili kutu değişirse
+   (ör. Canlı → Film) ve kullanıcı henüz ok tuşuna basmadıysa odak da oraya gelir; OK ne çerçeveliyse onu açar. */
+var homeMoved = false;
+function homeFocusSync() {
+  if (!UI2 || uiMode !== 'home' || homeMoved || tvDialogOpen()) return;
+  var cur = document.querySelector('.h-tile[aria-current="true"]:not([hidden])'), a = document.activeElement;
+  if (cur && a !== cur && (!a || a === document.body || (a.classList && a.classList.contains('h-tile')))) cur.focus({ preventScroll: true });
+}
+window.addEventListener('keydown', function (e) { if (uiMode === 'home' && e.key.indexOf('Arrow') === 0 && document.activeElement && document.activeElement !== document.body) homeMoved = true; }, true);
 function u2Head() {
   document.body.classList.toggle('in-sv', !!(UI2 && sv));
   if (!UI2) return;
@@ -6414,7 +6448,7 @@ function goList(k) {
 }
 function goHome() {
   if (sv) closeSeries(true);
-  grpOpen = false; uiMode = 'home'; uiApply(); renderHome();
+  grpOpen = false; uiMode = 'home'; homeMoved = false; uiApply(); renderHome();
   var t = document.querySelector('.h-tile[aria-current="true"]:not([hidden])') || document.querySelector('.h-tile');
   if (t) t.focus();
 }
@@ -6570,6 +6604,7 @@ if (NATIVE && NATIVE.yedekYaz) {
 }
 window.__iptvBackKey = function () {
   if (CTX) { ctxClose(); return true; }
+  if (window.__closeTopModal && window.__closeTopModal()) return true;   // açık her pencere Geri ile kapanır, odak açan düğmeye döner
   if (!$('yenDlg').hidden) { $('yenOk').click(); return true; }
   if (!$('modal').hidden) { closeModal(); return true; }
   if (!UI2) return false;
@@ -6719,13 +6754,27 @@ if (NATIVE || TIZEN) (function () {
   new MutationObserver(later).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
   document.addEventListener('focusin', function (e) { var m = topM(); if (m && !m.contains(e.target)) sync(); }, true);   // odak dışarı kaçarsa geri çekilir
   window.__modalTrapSync = sync;
+  // Geri: açık pencereyi kapatan düğmeye basar (odak, pencereyi açan düğmeye döner). Her pencerenin "kapat" düğmesi:
+  var CLOSE_BTN = { shareDlg: 'shareClose', rcvDlg: 'rcvClose', rmtDlg: 'rmtClose', bayiDlg: 'bayiNo', impDlg: 'impNo', pinDlg: 'pinCancel', dlDlg: 'dlCancel', grpDlg: 'grpClose', updDlg: 'updLater', yenDlg: 'yenOk', modal: 'mClose' };
+  window.__closeTopModal = function () {
+    var m = topM(); if (!m || m.id === 'ctxDlg') return false;
+    var id = CLOSE_BTN[m.id], b = id && document.getElementById(id);
+    if (!b) { var l = items(m); b = l.filter(function (x) { return /^(Vazgeç|Kapat|Sonra|Tamam|İptal)/.test((x.textContent || '').trim()); })[0] || l[l.length - 1]; }
+    if (!b) { m.hidden = true; return true; }
+    b.click(); return true;
+  };
+  var ENTER_OK = { pin1: 'pinOk', pin2: 'pinOk', pin3: 'pinOk', bayiCode: 'bayiYes' };
   window.addEventListener('keydown', function (e) {
     var m = topM(); if (!m) return;
     var k = e.keyCode, a = document.activeElement;
-    if (!m.contains(a)) {   // odak pencere dışında kaldıysa: tuş arkadaki sayfaya gitmez, odak içeri alınır
-      sync();
-      if (k >= 37 && k <= 40 || k === 13 || k === 9 || k === 32) { e.preventDefault(); e.stopImmediatePropagation(); }
-      return;
+    // kumanda Geri / Esc: pencere kapanır (yazı kutusunda klavye açıksa önce klavye kapanır, o eski koddadır)
+    if ((k === 27 || e.key === 'XF86Back' || e.key === 'GoBack' || k === 10009 || k === 4) && !(a && a === TVTYPING)) {
+      if (window.__closeTopModal()) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    }
+    // şifre / bayi kodu kutuları: sayı tuşları doğrudan yazar, Tamam / Enter gönderir
+    if (a && ENTER_OK[a.id] && tvOn()) {
+      if (k === 13 || e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); if (a === TVTYPING) tvStopTyping(); document.getElementById(ENTER_OK[a.id]).click(); return; }
+      if (a.readOnly && /^\d$/.test(e.key) && a.id !== 'bayiCode') { e.preventDefault(); e.stopImmediatePropagation(); if (!a.maxLength || a.value.length < a.maxLength) { a.value += e.key; a.dispatchEvent(new Event('input', { bubbles: true })); } return; }
     }
     if (a.tagName === 'TEXTAREA' && (k === 38 || k === 40) && a.scrollHeight > a.clientHeight + 2) {   // kayıt kutusu: ▲▼ ile kayar, ucuna gelince öbür düğmeye geçer
       var d = k === 40 ? 1 : -1, uc = d > 0 ? a.scrollTop + a.clientHeight >= a.scrollHeight - 2 : a.scrollTop <= 0;
@@ -6833,6 +6882,16 @@ if (NATIVE) (function () {
     return oldBack();
   };
 })();
+// Pencerede ok tuşu bulunamadıysa (ekrandaki en yakın öğe yok): sıradaki / önceki öğeye geç, uçlarda sarar. Kapat ve Vazgeç'e hep ulaşılır.
+// Yalnız kumandalı Android'de ve yalnız eski gezinti tuşu kullanmadıysa çalışır (Samsung ve sekme / liste okları değişmez).
+window.addEventListener('keydown', function (e) {
+  if (e.defaultPrevented || !tvOn() || e.keyCode < 37 || e.keyCode > 40) return;
+  var m = [].filter.call(document.querySelectorAll('.modal'), function (x) { return !x.hidden && x.getClientRects().length > 0; }).pop(), a = document.activeElement;
+  if (!m || !a || !m.contains(a) || !(a.tagName === 'BUTTON' || (a.tagName === 'INPUT' && /^(checkbox|radio|button)$/.test(a.type)))) return;
+  var L = [].filter.call(m.querySelectorAll('button:not([disabled]), input:not([disabled]):not([type="hidden"]):not([readonly]), select:not([disabled])'), function (x) { var r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !x.closest('[hidden]'); });
+  var i = L.indexOf(a); if (i < 0 || L.length < 2) return;
+  L[(i + (e.keyCode === 37 || e.keyCode === 38 ? -1 : 1) + L.length) % L.length].focus(); e.preventDefault();
+});
 // Android: sayfa hataları kayda geçer (Ayarlar > Son hata kaydı)
 if (NATIVE && NATIVE.logError) {
   var nErrN = 0;
@@ -6972,7 +7031,10 @@ function pinDialog(mode, after) {
     pinShow(true, true, 'IPTV hesabının şifresi', 'Yeni +18 şifresi'); $('pinOk').textContent = 'Sıfırla';
   }
   $('pinDlg').hidden = false;
-  setTimeout(function () { (tvOn() ? $('pinOk') : mode === 'create' ? $('pin2') : $('pin1')).focus(); }, 30);
+  setTimeout(function () {
+    var f = mode === 'create' ? $('pin2') : $('pin1');   // 2.1.63: şifre / PIN penceresinde kutuya doğrudan odak ve sayısal klavye (bilinçli istisna)
+    f.focus(); if (tvOn() && !f.closest('[hidden]')) tvStartTyping(f);
+  }, 30);
 }
 function pinClose() { $('pinDlg').hidden = true; pinMode = ''; if ($('modal').hidden) listEl.focus(); }
 function pinErr(m) { $('pinErr').textContent = m; $('pinErr').hidden = false; }
