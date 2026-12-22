@@ -1,4 +1,4 @@
-<script>window.__tvBuilt="2.1.57";</script>
+<script>window.__tvBuilt="2.1.58";</script>
 <title>Gelecek IPTV</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -653,6 +653,8 @@ html body.ui2.tvc .tv-keys span { flex: none; }
    oynayan öğe çerçeveden farklı: yeşil kenar + ▶ */
 body.tvfocus :focus-visible { outline: 4px solid var(--tally); outline-offset: -4px; }
 body.tvfocus .list:not(:focus):not(:focus-within) .ch.sel { box-shadow: none; background: none; }
+/* kapsayıcılar (liste ızgarası, şeritler, pencere gövdesi) odak çerçevesi göstermez: çerçeve yalnız seçili afiş / satırda */
+body.tvfocus #list:focus, body.tvfocus #list:focus-visible, body.tvfocus .list:focus-visible, body.tvfocus .home:focus-visible, body.tvfocus .rundown:focus-visible, body.tvfocus .sheet:focus-visible, body.tvfocus .modal:focus-visible, body.tvfocus .app:focus-visible { outline: none; }
 body.tvfocus .ch.playing { box-shadow: inset 5px 0 0 var(--onair); }
 body.tvfocus .ch.playing::after { content: '▶'; position: absolute; right: 10px; top: 6px; font-size: 14px; line-height: 1; color: var(--onair); text-shadow: 0 0 4px #000; pointer-events: none; }
 body.tvfocus .ch.card.lv.playing::after { top: 4px; right: 40px; }
@@ -675,6 +677,15 @@ html.is-android body.ui2.tvc .h-row { grid-template-columns: repeat(4, minmax(0,
 html.is-android body.ui2.tvc .h-links { flex-wrap: nowrap; justify-content: center; gap: 0; padding-top: 6px; overflow: hidden; width: 100%; }
 html.is-android body.ui2.tvc .h-links button { padding: 8px 8px; gap: 6px; font-size: 14px; white-space: nowrap; flex: none; }
 html.is-android body.ui2.tvc .h-links button svg { width: 16px; height: 16px; }
+/* Android TV / kutular (her çözünürlük): logo solda, arama sağda AYNI satır; Canlı / Film / Dizi hemen altında (Samsung ile aynı) */
+html.is-android body.ui2.tvc.u-home:not(.is-fs) .home { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "brand search" "tiles tiles" "strips strips" "acc acc" "links links"; grid-template-rows: repeat(5, max-content);
+  align-content: start; justify-content: stretch; align-items: center; gap: 10px 22px; }
+html.is-android body.ui2.tvc .h-brand { grid-area: brand; align-self: center; }
+html.is-android body.ui2.tvc .h-search { grid-area: search; width: 100%; max-width: 640px; justify-self: end; height: 44px; }
+html.is-android body.ui2.tvc .h-tiles { grid-area: tiles; justify-self: center; }
+html.is-android body.ui2.tvc .h-strips { grid-area: strips; justify-self: center; }
+html.is-android body.ui2.tvc .h-acc { grid-area: acc; }
+html.is-android body.ui2.tvc .h-links { grid-area: links; }
 @media (max-height: 520px) { html.is-android body.ui2.tvc .h-tile { height: 72px; } }
 @media (max-width: 900px) { html.is-android body.ui2.tvc .h-links button { padding: 7px 5px; gap: 4px; font-size: 12.5px; } html.is-android body.ui2.tvc .h-links button svg { width: 14px; height: 14px; } }
 </style>
@@ -1074,10 +1085,14 @@ html.is-android body.ui2.tvc .h-links button svg { width: 16px; height: 16px; }
   function status(m) { el.st.textContent = m || ''; el.st.style.display = m ? 'block' : 'none'; }
   function state() { try { return av.getState(); } catch (e) { return 'NONE'; } }
 
+  // "Ad | 6.5 | Gerilim (2020)" → temiz ad + küçük "★ 6.5 · Gerilim · 2020" etiketi (listedeki gibi)
+  function np(c) { try { return c && c.kind !== 'live' && H().np && H().np(c); } catch (e) { return null; } }
+  function cleanName(c) { var n = np(c); return n ? n.title : c.name; }
+  function npMeta(c) { var n = np(c); return n ? [n.rating ? '★ ' + n.rating : '', n.genre, n.year].filter(Boolean).join(' · ') : ''; }
   function showOsd(persist) {
     var c = ch; if (!c) return;
     el.no.textContent = c.kind === 'live' || !c.kind ? String(idx + 1) : '';
-    el.nm.textContent = c.kind === 'episode' ? (c.seriesName || c.name) : c.name;
+    el.nm.textContent = c.kind === 'episode' ? (c.seriesName || c.name) : cleanName(c);
     el.tech.textContent = techLine(c);
     el.sb.textContent = c.kind === 'episode' ? 'Sezon ' + (c.season || 1) + (c.ep ? ' · ' + c.ep + '. Bölüm' : '') + (c.title ? ' · ' + c.title : '') : (c.arch ? 'Arşiv · ' : '') + (c.group || '');
     var h = H(), en = !isVod(c) && h.epgNow && h.epgNow(c), nx = !isVod(c) && h.epgNext && h.epgNext(c);
@@ -1420,7 +1435,7 @@ html.is-android body.ui2.tvc .h-links button svg { width: 16px; height: 16px; }
   function clIdle() { clearTimeout(clT); clT = setTimeout(clClose, 10000); }
   function clSub(c) {
     if (c.kind === 'episode') return 'Sezon ' + (c.season || 1) + (c.ep ? ' · ' + c.ep + '. Bölüm' : '');
-    if (isVod(c)) return c.group || '';
+    if (isVod(c)) return npMeta(c) || c.group || '';
     var h = H(), en = h.epgNow && h.epgNow(c);
     return en ? h.hhmm(en.s) + '  ' + en.t : (c.group || '');
   }
@@ -1428,7 +1443,7 @@ html.is-android body.ui2.tvc .h-links button svg { width: 16px; height: 16px; }
     var n = list.length, top = Math.max(0, Math.min(n - ROWS, cl.f - Math.floor(ROWS / 2))), h = '';
     for (var i = top; i < Math.min(n, top + ROWS); i++) {
       var c = list[i];
-      h += '<div class="z-r' + (i === cl.f ? ' z-f' : '') + (i === idx ? ' z-p' : '') + '"><span class="z-n">' + (i + 1) + '</span><span class="z-t"><b>' + esc(c.kind === 'episode' ? (c.title || c.name) : c.name) + '</b><small>' + esc(clSub(c)) + '</small></span></div>';
+      h += '<div class="z-r' + (i === cl.f ? ' z-f' : '') + (i === idx ? ' z-p' : '') + '"><span class="z-n">' + (i + 1) + '</span><span class="z-t"><b>' + esc(c.kind === 'episode' ? (c.title || c.name) : cleanName(c)) + '</b><small>' + esc(clSub(c)) + '</small></span></div>';
     }
     el.cl.innerHTML = '<h4>' + (isVod(ch) ? 'Liste' : 'Kanallar') + ' · ' + (cl.f + 1) + ' / ' + n + '</h4>' + h +
       '<div class="z-ft">OK: aç  ·  ▲ ▼ gez  ·  CH± 10\'ar  ·  ▶ / Geri: kapat</div>';
@@ -2151,6 +2166,8 @@ function fetchText(url) {
 /* ================= storage ================= */
 function lsGet(k, d) { try { var v = localStorage.getItem('iptv.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
 function lsSet(k, v) { try { localStorage.setItem('iptv.' + k, JSON.stringify(v)); } catch (e) {} }
+// Bu cihazda daha önce uygulama verisi var mı (eski sürümden güncelleme) — "Yenilikler" ilk kurulumla güncellemeyi buna göre ayırır
+var YEN_ESKI = false; try { for (var yi = 0; yi < localStorage.length; yi++) { var yk = localStorage.key(yi) || ''; if (yk.indexOf('iptv.') === 0 && yk !== 'iptv.yenSeenVer') { YEN_ESKI = true; break; } } } catch (e) {}
 
 // Liste bilgileri (sunucu, kullanıcı adı, şifre, linkler): Windows'ta Windows şifrelemesiyle saklanır.
 // Android'de uygulamanın kendi kapalı alanında durur (başka uygulamalar okuyamaz).
@@ -4100,7 +4117,7 @@ function play(c, list) {
     var net = '', light = false; try { net = NATIVE.connectionType ? NATIVE.connectionType() : ''; } catch (e) {}
     light = net === 'mobil' || (net === 'wifi' && LIGHT_NET);
     var ci = list.indexOf(c), st = 0, en = list.length;
-    var toSlim = function (x) { return { name: x.name, url: x.url, group: x.group, logo: x.logo, ua: x.ua || settings.ua, referrer: x.referrer, kind: x.kind || 'live', series: x.seriesName || '', season: x.season || 0, ep: x.ep || 0, title: x.title || '', plId: (activePl() || {}).id || '', key: x.key, fv: favOf(x) ? 1 : 0, alts: x._vers ? x._vers.slice(0, 8).map(function (v) { return { name: v.name, url: v.url, label: verLabel(v), key: v.key }; }) : undefined }; };
+    var toSlim = function (x) { var np = x.kind !== 'live' && x.kind !== 'episode' && nameParts(x); return { name: np ? np.title : x.name, url: x.url, group: np ? ['★ ' + (np.rating || '-'), np.genre, np.year].filter(function (z) { return z && z !== '★ -'; }).join(' · ') || x.group : x.group, logo: x.logo, ua: x.ua || settings.ua, referrer: x.referrer, kind: x.kind || 'live', series: x.seriesName || '', season: x.season || 0, ep: x.ep || 0, title: x.title || '', plId: (activePl() || {}).id || '', key: x.key, fv: favOf(x) ? 1 : 0, alts: x._vers ? x._vers.slice(0, 8).map(function (v) { return { name: v.name, url: v.url, label: verLabel(v), key: v.key }; }) : undefined }; };
     var part = list.slice(st, en).map(function (x) { return light ? (lightPick(x) || x) : x; });
     perfMark('liste hazırlandı (' + part.length + ' kayıt)');
     var shown = part[ci - st];
@@ -5148,6 +5165,7 @@ function tvFocusModal() { var r = document.querySelector('#plRows .pl-pick[aria-
 function closeModal() {
   settings.ua = $('fUa').value.trim(); settings.proxy = $('fProxy').value.trim(); settings.osKey = $('fOsKey').value.trim(); lsSet('settings', settings);
   editId = null; $('modal').hidden = true; listEl.focus();
+  try { window.__yedekTur && window.__yedekTur(); } catch (e) {}
 }
 $('btnSettings').onclick = openModal;
 
@@ -5155,6 +5173,18 @@ $('btnSettings').onclick = openModal;
    Her sürüme sade Türkçe kısa maddeler. Yeni sürüm eklerken listenin BAŞINA yaz (CI son sürümün maddelerini surum.json'a koyar:
    güncelleme sorulurken pencerede görünür). Güncelleme sonrası ilk açılışta bir kez "Yenilikler" penceresi çıkar. */
 var YENILIKLER = /*YEN*/[
+ { "v": "2.1.58", "n": [
+  "Oynatıcıda üst bilgi alanı küçüldü: tuş açıklamaları en üstte tek ince satırda, bilgi satırları sıkışık.",
+  "Android TV ve kutularda ortadaki geri sar / durdur / ileri sar düğmeleri kalktı; ◀ ▶ sarar, OK durdurur.",
+  "Mecool gibi kutular da kumandalı cihaz sayılıyor: Geri ve Liste düğmeleri görünmüyor.",
+  "Güncellemeden sonra Yenilikler penceresi artık eski sürümden gelen cihazlarda da çıkıyor.",
+  "Android TV ana sayfada logo solda, arama sağda aynı satırda; Canlı / Film / Dizi yukarı çıktı.",
+  "Liste ekranlarında bütün afiş alanının etrafındaki büyük sarı çerçeve kalktı; çerçeve yalnız seçili afişte.",
+  "Listeler, favoriler ve ayarlar şifreli yedekleniyor; uygulamayı silip kursan geri yükleme sorusu çıkıyor.",
+  "İzlemeye devam et şeridinde her diziden yalnız son izlenen bölüm görünüyor.",
+  "Film adları şeritlerde ve oynatıcıda temiz yazılıyor, puan / tür / yıl küçük etiket olarak görünüyor.",
+  "Güncelleme adımları hata kaydına yazılıyor."
+ ] },
  { "v": "2.1.57", "n": [
   "Mecool ve benzeri kutularda uygulama içi güncelleme artık çökmüyor: kurulumdan önce her şey kapanıyor.",
   "Güncelleme kurulamazsa ne yapacağın ekranda yazıyor.",
@@ -5205,7 +5235,7 @@ function yenKontrol(cur) {
   cur = String(cur || '').split('-')[0]; if (!cur) return;
   var seen = lsGet('yenSeenVer', ''), c = yenVerNum(cur);
   lsSet('yenSeenVer', cur);
-  if (!seen) return;   // ilk kurulum: eski notlar gösterilmez
+  if (!seen) { if (!YEN_ESKI) return; seen = '2.1.0'; }   // kayıt yok + eski veri var: eski sürümden gelmiş (örn. 2.1.55 → 2.1.57), notlar bir kez gösterilir; sıfır kurulumda gösterilmez
   var sn = yenVerNum(seen); if (c <= sn) return;
   var list = YENILIKLER.filter(function (e) { var n = yenVerNum(e.v); return n > sn && n <= c; });
   if (list.length) setTimeout(function () { if (!tvDialogOpen()) yenShow(list, 'Gelecek IPTV ' + cur + ' - Yenilikler'); else setTimeout(arguments.callee, 4000); }, 2500);
@@ -6101,7 +6131,9 @@ function stripData() {
   if (listLoading || !cat.all) return [];
   var N = TIZEN ? 4 : PLATFORM === 'android' ? (tvOn() ? 4 : 6) : 4, out = [];
   var cont = Object.keys(POS).filter(function (k) { return POS[k][1] > 0; }).sort(function (a, b) { return (POS[b][2] || 0) - (POS[a][2] || 0); })
-    .map(posItem).filter(function (c) { return c && (c.kind === 'movie' || c.kind === 'episode') && visibleItem(c); }).slice(0, N);
+    .map(posItem).filter(function (c) { return c && (c.kind === 'movie' || c.kind === 'episode') && visibleItem(c); });
+  var seenCont = {};   // her diziden yalnız en son izlenen bölüm; aynı filmin sürümleri tek kart
+  cont = cont.filter(function (c) { var k = c.kind === 'episode' ? 'S' + (c.parentKey || c.seriesName || c.name) : 'M' + (verKey(c) || c.key); if (seenCont[k]) return false; seenCont[k] = 1; return true; }).slice(0, N);
   if (cont.length) out.push({ id: 'cont', t: 'İzlemeye devam et', items: cont });
   var lv = recents.map(function (k) { return cat.byKey[k]; }).filter(function (c) { return c && c.kind === 'live' && visibleItem(c); }).slice(0, N);
   if (lv.length) out.push({ id: 'live', t: 'Son izlenen kanallar', items: lv });
@@ -6117,8 +6149,9 @@ function renderStrips() {
     stripLists[st.id] = st.items;
     return '<div class="h-strip"><h3>' + st.t + '</h3><div class="h-row">' + st.items.map(function (c, i) {
       var p = posGet(c), pct = p && p.d ? Math.min(100, Math.round(p.t / p.d * 100)) : 0;
-      var nm = c.kind === 'episode' ? (c.seriesName || c.name) : c.name;
-      var sub = c.kind === 'episode' ? 'S' + (c.season || 1) + (c.ep ? ' · ' + c.ep + '. bölüm' : '') + (p ? ' · ' + fmtTime(p.t) : '')
+      var snp = c.kind !== 'episode' && c.kind !== 'live' && nameParts(c);
+      var nm = c.kind === 'episode' ? (c.seriesName || c.name) : snp ? snp.title : c.name;
+      var sub = snp && !p ? [snp.rating ? '★ ' + snp.rating : '', snp.genre, snp.year].filter(Boolean).join(' · ') :  c.kind === 'episode' ? 'S' + (c.season || 1) + (c.ep ? ' · ' + c.ep + '. bölüm' : '') + (p ? ' · ' + fmtTime(p.t) : '')
         : p ? fmtTime(p.t) + (p.d ? ' / ' + fmtTime(p.d) : '') : (c.kind === 'live' ? (EPG_ON && epgNow(c) ? epgNow(c).t : c.group || '') : c.kind === 'series' ? 'Dizi' : c.group || '');
       return '<button type="button" class="h-it" data-hs="' + st.id + '" data-hi="' + i + '"><span class="hi-l">' + (c.logo && LOGOS ? '<img loading="lazy" alt="" src="' + esc(c.logo) + '" onerror="this.remove()">' : esc(initials(nm))) + '</span>' +
         '<span class="hi-t"><b>' + esc(nm) + '</b><small>' + esc(sub) + '</small></span>' + (pct ? '<i class="hi-p" style="width:' + pct + '%"></i>' : '') + '</button>';
@@ -6311,6 +6344,27 @@ $('hq').addEventListener('input', function () {
   try { q.setSelectionRange(v.length, v.length); } catch (e) {}
   q.dispatchEvent(new Event('input'));
 });
+/* ================= yedek (Android): listeler, favoriler, ayarlar şifreli yedeklenir; yeni kurulumda bulunursa geri yüklenir ================= */
+function yedekSnap() {
+  var o = {}; try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i) || ''; if (k.indexOf('iptv.') !== 0 || k === 'iptv.yenSeenVer') continue; var v = localStorage.getItem(k); if (v && v.length < 600000) o[k] = v; } } catch (e) {}
+  return JSON.stringify(o);
+}
+window.__iptvRestore = function (json) {
+  try { var o = JSON.parse(json); Object.keys(o).forEach(function (k) { if (k.indexOf('iptv.') === 0) localStorage.setItem(k, String(o[k])); }); } catch (e) {}
+  location.reload();
+};
+if (NATIVE && NATIVE.yedekYaz) {
+  var yedekSon = '';
+  var yedekHasLists = function () { return playlists.some(function (p) { return p.id !== DEMO_ID; }); };
+  var yedekTur = function () {
+    if (!yedekHasLists()) return;
+    var s = yedekSnap(); if (s === yedekSon) return;
+    yedekSon = s; try { NATIVE.yedekYaz(s); } catch (e) {}
+  };
+  setTimeout(function () { if (!yedekHasLists()) { try { NATIVE.yedekKontrol(); } catch (e) {} } else { yedekTur(); setTimeout(function () { try { NATIVE.yedekSor(); } catch (e) {} }, 15000); } }, 7000);
+  setInterval(yedekTur, 180000);
+  window.addEventListener('pagehide', yedekTur); window.__yedekTur = yedekTur;
+}
 window.__iptvBackKey = function () {
   if (CTX) { ctxClose(); return true; }
   if (!$('yenDlg').hidden) { $('yenOk').click(); return true; }
@@ -6773,6 +6827,7 @@ function boot() {
 // Android: oynatıcıdan dönünce son izlenen kanalı listede seç
 // Samsung TV oynatıcısının kullandığı iç işlevler (tizen.js)
 window.__iptvHost = {
+  np: function (c) { return nameParts(c); },
   qRank: qRank, altOf: function (c) { return altVersions({ ch: c, list: [c] }); },
   posGet: posGet, posSave: posSave, lang2: lang2, LANG_TR: LANG_TR, isTr: isTr, audioIsTr: audioIsTr,
   epgNow: function (c) { return EPG_ON ? epgNow(c) : null; }, epgNext: function (c) { return EPG_ON ? epgNext(c) : null; },
