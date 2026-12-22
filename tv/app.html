@@ -1,4 +1,4 @@
-<script>window.__tvBuilt="2.1.55";</script>
+<script>window.__tvBuilt="2.1.56";</script>
 <title>Gelecek IPTV</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -646,10 +646,14 @@ html body.ui2.tvc .season { height: 34px; flex: none; grid-auto-flow: column; al
 html body.ui2.tvc .list { grid-column: 1 / -1; grid-row: 3; box-shadow: inset 0 1px 0 var(--line); }
 html body.ui2.tvc .tv-keys { position: absolute; top: 10px; right: 14px; max-width: calc(100% - 330px); flex-wrap: nowrap; overflow: hidden; padding: 0; gap: 14px; font-size: 11px; white-space: nowrap; }
 html body.ui2.tvc .tv-keys span { flex: none; }
+/* Android TV: kendi kaydırma çubuğu (WebView çubuğu çizmiyor); Samsung'un çubuğu kendindedir */
+.tvsb { display: none; }
+html.is-android body.ui2.tvc:not(.is-fs) .tvsb { display: block; position: absolute; width: 7px; border-radius: 4px; background: rgba(255,255,255,.14); pointer-events: none; z-index: 4; visibility: hidden; }
+.tvsb i { position: absolute; left: 0; right: 0; top: 0; border-radius: 4px; background: var(--tally); }
 /* Android TV: taşma payı (overscan) ve ana sayfa. Hiçbir öğe ekranın kenarına yapışmaz; menü tek satıra sığar; şeritler (İzlemeye devam et...) görünür kalır. */
 html.is-android body.ui2.tvc .rundown { padding: 0 3vw 1.5vh 2.5vw; box-sizing: border-box; }
 html.is-android body.ui2.tvc .home { justify-content: flex-start; padding: 2.5vh 3vw 1.5vh; gap: 12px; box-sizing: border-box; }
-html.is-android body.ui2.tvc .h-brand { top: 2.5vh; left: 3vw; }
+html.is-android body.ui2.tvc .h-brand { position: static; align-self: flex-start; flex: none; }   /* akışta: arama kutusu ve kutular logonun altında kalır, üst üste binmez */
 html.is-android body.ui2.tvc .h-tiles { width: min(960px, 100%); align-self: center; }
 html.is-android body.ui2.tvc .h-tile { min-height: 0; height: 104px; }
 html.is-android body.ui2.tvc .h-strips { width: min(960px, 100%); align-self: center; gap: 8px; }
@@ -724,6 +728,7 @@ html.is-android body.ui2.tvc .h-links button svg { width: 16px; height: 16px; }
     <div class="u2-seasons" id="u2Seasons" role="tablist" aria-label="Sezonlar" hidden></div>
     <div class="list-head"><span id="listTitle">Tüm kanallar</span><span class="lh-r"><span id="listCount"></span><button class="lh-btn" id="btnPoster" type="button" hidden title="Afiş görünümü / liste görünümü" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="9" rx="1"/><rect x="3" y="15" width="7" height="6" rx="1"/><rect x="14" y="15" width="7" height="6" rx="1"/></svg><span>Afiş</span></button></span></div>
     <div class="list" id="list" tabindex="0" role="listbox" aria-label="Kanallar"><div class="list-inner" id="listInner"></div></div>
+    <div class="tvsb" id="tvSb" aria-hidden="true"><i></i></div>
   </section>
 
   <section class="monitor">
@@ -1332,6 +1337,20 @@ html.is-android body.ui2.tvc .h-links button svg { width: 16px; height: 16px; }
   function arSet(m) { arMode = m; try { localStorage.setItem('tz_ar', m); } catch (e) {} arApply(); toast('Ekran: ' + arLabel()); }
   function arNext() { var i = 0; for (var j = 0; j < AR.length; j++) if (AR[j][0] === arMode) i = j; arSet(AR[(i + 1) % AR.length][0]); }
 
+  /* ---------- favori (izlerken) ve sürüm seçimi ---------- */
+  function favFlip(c) {
+    if (!c || !H().favToggle) return;
+    var on = H().favToggle(c);
+    toast(on ? '★ Favorilere eklendi' : '☆ Favoriden çıkarıldı');
+  }
+  function verSwitch(c) {
+    if (!c || c.url === ch.url) return;
+    savePos(); list = list.slice(); list[idx] = c; ch = c; retry = 0; clearTimeout(retryT); clearInterval(tickT); stopAv(); el.sub.innerHTML = '';
+    status('Bağlanıyor…'); clearTimeout(zapT2); zapT2 = setTimeout(start, 300);
+  }
+  var okT = 0, okLong = false;
+  function mainEnter() { if (el.osd.className.indexOf('z-hide') > -1 && state() !== 'PAUSED') showOsd(); else if (isVod(ch)) togglePause(); else clOpen(); }
+
   /* ---------- ses / altyazı menüsü ---------- */
   function openMenu() {
     var items = [];
@@ -1339,6 +1358,10 @@ html.is-android body.ui2.tvc .h-links button svg { width: 16px; height: 16px; }
     items.push({ h: 'Altyazı', label: 'Kapalı', on: !tracks.sOn && !extCues, run: function () { extCues = null; setSub(null); if (H().lchSet) H().lchSet(ch, { s: 'off' }); } });
     tracks.S.forEach(function (s) { items.push({ h: 'Altyazı', label: s.label, on: tracks.sOn === s, run: function () { extCues = null; setSub(s); if (H().lchSet) H().lchSet(ch, { s: s.l2 || '#' + s.index }); } }); });
     if (!tracks.A.length) items.unshift({ h: 'Ses', label: 'Bu yayında tek ses var', on: true, run: function () {} });
+    var fh = H().favHas, fc = ch;
+    if (fh) items.push({ h: 'Favori', label: (fh(fc) ? '☆ Favoriden çıkar' : '★ Favoriye ekle') + ' · ' + fc.name, ar: 1, run: function () { favFlip(fc); } });
+    var vv = H().versions ? H().versions(ch) : [];
+    if (vv.length > 1) vv.forEach(function (v) { items.push({ h: 'Sürüm', label: v.label, on: v.c === ch || v.c.url === ch.url, ar: 1, run: function () { verSwitch(v.c); } }); });
     AR.forEach(function (r) { items.push({ h: 'Ekran', label: r[1], on: arMode === r[0], ar: 1, run: function () { arSet(r[0]); } }); });
     items.push({ h: 'Diğer', label: 'Hesap · listeler ve giriş bilgileri', ar: 1, run: function () { var f = window.__iptvOpenSettings; setTimeout(function () { f && f(); }, 50); } });
     items.push({ h: 'Diğer', label: 'Wi-Fi\'da RAW / 4K yerine FHD aç: ' + (LIGHT === 'auto' ? 'Açık' : 'Kapalı'), ar: 1, run: function () {
@@ -1555,6 +1578,11 @@ html.is-android body.ui2.tvc .h-links button svg { width: 16px; height: 16px; }
     }
     e.preventDefault(); e.stopPropagation();
     if (menu) return menuKey(k);
+    // Tamam: kısa basış tuş bırakılınca işler, 0,65 sn basılı tutmak izleneni (listede seçili satırı) favoriye ekler / çıkarır
+    if (k === K.ENTER) {
+      if (!e.repeat && !okT) { okLong = false; okT = setTimeout(function () { okT = 0; okLong = true; if (cl) favFlip(list[cl.f]); else favFlip(ch); }, 650); }
+      return;
+    }
     if (cl) return clKey(k);
     if (k >= 48 && k <= 57) return digit(k - 48);
     switch (k) {
@@ -1566,7 +1594,6 @@ html.is-android body.ui2.tvc .h-links button svg { width: 16px; height: 16px; }
       case K.RW: seekBy(-60); break;
       case K.FF: seekBy(60); break;
       // OK: bilgi kapalıysa önce uyandırır; açıkken film/dizide duraklatır, canlıda kanal listesini açar
-      case K.ENTER: if (el.osd.className.indexOf('z-hide') > -1 && state() !== 'PAUSED') showOsd(); else if (isVod(ch)) togglePause(); else clOpen(); break;
       case K.PLAYPAUSE: case K.PLAY: case K.PAUSE: togglePause(); break;
       case K.RED: case K.BLUE: openMenu(); break;
       case K.YELLOW: arNext(); showOsd(); break;
@@ -1577,6 +1604,13 @@ html.is-android body.ui2.tvc .h-links button svg { width: 16px; height: 16px; }
         break;
       case K.INFO: showOsd(); break;
     }
+  }, true);
+
+  document.addEventListener('keyup', function (e) {
+    if (!open || e.keyCode !== K.ENTER) return;
+    e.preventDefault(); e.stopPropagation();
+    if (okT) { clearTimeout(okT); okT = 0; if (menu) return; if (cl) clKey(K.ENTER); else mainEnter(); }
+    okLong = false;
   }, true);
 
   // TV'de başka uygulamaya geçip dönünce oynatıcı askıya alınır / devam eder
@@ -2406,7 +2440,7 @@ function tvResume() {
   play(c, i > -1 ? view : [c]);
   toast(r.why === 'auto' ? 'Oynatıcı takılmıştı, yeniden başlatıldı' : 'Oynatıcı yeniden başlatıldı');
 }
-function showListMsg(m) { innerEl.style.height = 'auto'; innerEl.innerHTML = '<div class="empty">' + esc(m) + '</div>'; $('listCount').textContent = ''; }
+function showListMsg(m) { innerEl.style.height = 'auto'; innerEl.innerHTML = '<div class="empty">' + esc(m) + '</div>'; $('listCount').textContent = ''; if (typeof sbUpd === 'function') sbUpd(); }
 
 /* ---------- hafif sürüm (telefon): RAW / 4K kanalın aynı adlı FHD / HD sürümü ---------- */
 var LIGHT_NET = lsGet('lightNet', true) !== false, baseIdx = null;
@@ -2536,7 +2570,7 @@ function renderGroups() {
 }
 /* Android TV: film / dizi "Tümü" listesi sağlayıcının sırasıyla (Belgeseller önde vb.) değil, mantıklı sırayla gelir:
    varsayılan en yeni önce (yıl), yeşil tuşla A → Z / Z → A. Veri değişmez, yalnız gösterim sırası. */
-function tvSortItems() { return !sv && tvOn() && !TIZEN && (kind === 'movie' || kind === 'series'); }
+function tvSortItems() { return !sv && (tvOn() || !!TIZEN) && (kind === 'movie' || kind === 'series'); }
 function tvSortAll(items) {
   var key = GRPSORT || 'new', memo = items._ts || (items._ts = {});
   if (memo[key]) return memo[key];
@@ -2548,6 +2582,45 @@ function tvSortAll(items) {
     : key === 'za' ? function (a, b) { return a.k < b.k ? 1 : a.k > b.k ? -1 : a.i - b.i; }
     : function (a, b) { return b.y - a.y || a.i - b.i; });
   return (memo[key] = d.map(function (x) { return x.c; }));
+}
+/* Aynı filmin / dizinin kalite ve dil sürümleri (4K, FHD, dublaj, altyazılı...) listede tek kartta birleşir; veri silinmez, arama ve favori çalışır.
+   Anahtar: tür + ad (kalite / dil etiketleri atılmış) + yıl. En iyi sürüm (Türkçe dublaj, sonra en yüksek kalite) kartın temsilcisidir; hepsi c._vers'te. */
+function verKey(c) {
+  if (c._vk !== undefined) return c._vk;
+  if (c.kind !== 'movie' && c.kind !== 'series') return (c._vk = '');
+  var np = nameParts(c), t = np ? np.title : String(c.name || ''), ym = String(t).match(/\b((?:19|20)\d{2})\b/);
+  var y = (np && np.year) || (c.year ? String(c.year) : '') || (ym ? ym[1] : '');
+  var k = plain(t).replace(/\(\s*\d{4}\s*\)/g, ' ').replace(Q_TOKENS, ' ').replace(LANG_TAG, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+  return (c._vk = k.length < 3 ? '' : c.kind + '|' + k + '|' + y);
+}
+function verScore(c) {
+  var t = versionTag(c), l = t === 'Türkçe dublaj' ? 3 : t === 'Türkçe' ? 2.5 : t === 'Türkçe altyazılı' ? 2 : t ? 1 : 0;
+  return l * 10 + qRank(c) + (c.episodes ? Math.min(c.episodes.length, 500) / 1000 : 0);
+}
+function verLabel(c) { var q = qLabel(c).replace(/ \/ (1080p|720p)/, ''), t = versionTag(c); return [q, t].filter(Boolean).join(' · ') || 'Standart'; }
+function verCollapse(src, items) {
+  if (sv || src.length < 2 || group === '__recent') return src;
+  var idx = items._vi;
+  if (!idx) {
+    idx = items._vi = {};
+    items.forEach(function (c) { var k = verKey(c); if (k) (idx[k] = idx[k] || []).push(c); });
+    Object.keys(idx).forEach(function (k) { if (idx[k].length < 2) delete idx[k]; else idx[k].sort(function (a, z) { return verScore(z) - verScore(a); }); });
+  }
+  var here = {}, i, c, k, vs, out = [], done = {};
+  for (i = 0; i < src.length; i++) { c = src[i]; k = verKey(c); if (k && idx[k]) here[c.key] = 1; }
+  for (i = 0; i < src.length; i++) {
+    c = src[i]; k = verKey(c); vs = k && idx[k];
+    if (!vs) { out.push(c); continue; }
+    if (done[k]) continue; done[k] = 1;
+    var rep = c; for (var j = 0; j < vs.length; j++) if (here[vs[j].key]) { rep = vs[j]; break; }
+    rep._vers = vs; out.push(rep);
+  }
+  return out;
+}
+function favOf(c) {
+  if (favs.has(c.key)) return true;
+  var v = c._vers; if (v) for (var i = 0; i < v.length; i++) if (favs.has(v[i].key)) return true;
+  return false;
 }
 function grpSortLabel() { return GRPSORT === 'az' ? 'A → Z' : GRPSORT === 'za' ? 'Z → A' : (tvSortItems() ? 'en yeni önce' : 'listedeki sıra'); }
 function grpSortSet(m) {
@@ -2662,6 +2735,7 @@ function refilter(resetScroll) {
     var q = norm(query);
     src = src.filter(function (c) { return (c._n || (c._n = norm(c.name))).indexOf(q) > -1; });
   }
+  if (!sv && kind !== 'live') src = verCollapse(src, items);
   view = src;
   var word = sv ? 'bölüm' : KIND_WORD[kind];
   $('listTitle').textContent = sv ? 'Sezon ' + sv.season : groupLabel(group);
@@ -2680,7 +2754,7 @@ function refilter(resetScroll) {
   var G = grid(); gridW = listEl.clientWidth; gridH = listEl.clientHeight;
   innerEl.style.height = (Math.ceil(view.length / G.cols) * G.h + gridPad(G)) + 'px';
   updPosterBtn();
-  drawRows(); ensureVisible(sel);
+  drawRows(); ensureVisible(sel); sbUpd();
 }
 // Logolar: sağlayıcıların logo / afiş resimleri çoğu zaman çok büyük; TV'nin işlemcisi bunları açarken donar. TV'de varsayılan kapalı.
 var LOGOS = lsGet('logos', !TIZEN) !== false;
@@ -2734,7 +2808,7 @@ function togglePoster() {
 $('btnPoster').addEventListener('click', togglePoster);
 var gridW = 0, gridH = 0;
 function gridRelayout() { if (posterOn() && listEl.clientWidth && (listEl.clientWidth !== gridW || (tvFit() && listEl.clientHeight !== gridH))) { gridW = listEl.clientWidth; gridH = listEl.clientHeight; var k = sel; refilter(false); sel = k; ensureVisible(sel); } }
-if (window.ResizeObserver) new ResizeObserver(function () { requestAnimationFrame(gridRelayout); }).observe(listEl);
+if (window.ResizeObserver) new ResizeObserver(function () { requestAnimationFrame(function () { gridRelayout(); sbUpd(); }); }).observe(listEl);
 else window.addEventListener('resize', gridRelayout);
 
 var rowsCache = {};
@@ -2769,7 +2843,7 @@ function drawRows() {
     el.classList.toggle('sel', i === sel);
     el.classList.toggle('playing', !!playing && c.key === playing.key);
     el.setAttribute('aria-selected', i === sel);
-    var fv = el.querySelector('.fav'); if (fv) fv.classList.toggle('on', favs.has(c.key));
+    var fv = el.querySelector('.fav'); if (fv) fv.classList.toggle('on', favOf(c));
   }
   for (var k in rowsCache) if (!keep[k]) { rowsCache[k].remove(); delete rowsCache[k]; }
   epgQueueVisible(a, b);
@@ -2804,6 +2878,7 @@ function rowText(c) {
     if (np) sub = sub.concat(npSub(np)); else sub.push(esc(c.group));
     if (c.year && !np) sub.push(esc(c.year));
     if (c.kind === 'series' && c.episodes) sub.push(c.episodes.length + ' bölüm');
+    if (c._vers) sub.push('<span class="tag">' + c._vers.length + ' sürüm</span>');
   }
   var pct = p && p.d ? Math.min(100, Math.round(p.t / p.d * 100)) : 0;
   var en = EPG_ON && c.kind === 'live' && epgNow(c);
@@ -2822,6 +2897,7 @@ function cardHtml(c, i) {
   var p = posGet(c), pct = p && p.d ? Math.min(100, Math.round(p.t / p.d * 100)) : 0, sub = [], np = tvOn() && nameParts(c);
   if (np) sub = npSub(np); else if (c.year) sub.push(esc(c.year));
   if (c.kind === 'series' && c.episodes) sub.push(c.episodes.length + ' bölüm');
+  if (c._vers) sub.push('<span class="tag">' + c._vers.length + ' sürüm</span>');
   if (!sub.length) sub.push(esc(c.group || ''));
   return '<span class="pst">' + esc(initials(c.name)) + (c.logo && LOGOS ? '<img loading="lazy" decoding="async" alt="" src="' + esc(c.logo) + '" onerror="this.remove()">' : '') +
     (pct ? '<span class="prog"><i style="width:' + pct + '%"></i></span>' : '') + (c.kind === 'series' ? '<span class="ser">DİZİ</span>' : '') + '</span>' +
@@ -2845,8 +2921,18 @@ function ensureVisible(i) {
 }
 function select(i) { if (!view.length) return; sel = Math.max(0, Math.min(view.length - 1, i)); ensureVisible(sel); drawRows(); }
 
-listEl.addEventListener('scroll', function () { requestAnimationFrame(drawRows); }, { passive: true });
-window.addEventListener('resize', function () { requestAnimationFrame(drawRows); });
+/* Android TV kaydırma çubuğu: sanal kaydırmalı büyük listede de scrollTop / scrollHeight oranından konumu gösterir */
+var sbEl = $('tvSb');
+function sbUpd() {
+  if (!sbEl || TIZEN || !document.body.classList.contains('tvc')) return;
+  var ch = listEl.clientHeight, sh = listEl.scrollHeight;
+  if (!ch || sh <= ch + 2 || uiMode !== 'list') { sbEl.style.visibility = 'hidden'; return; }
+  var tr = ch - 8, th = Math.max(36, Math.round(tr * ch / sh)), top = Math.round((tr - th) * Math.min(1, listEl.scrollTop / (sh - ch)));
+  sbEl.style.top = (listEl.offsetTop + 4) + 'px'; sbEl.style.height = tr + 'px'; sbEl.style.left = (listEl.offsetLeft + listEl.offsetWidth - 10) + 'px'; sbEl.style.visibility = 'visible';
+  sbEl.firstElementChild.style.height = th + 'px'; sbEl.firstElementChild.style.top = top + 'px';
+}
+listEl.addEventListener('scroll', function () { requestAnimationFrame(drawRows); sbUpd(); }, { passive: true });
+window.addEventListener('resize', function () { requestAnimationFrame(drawRows); requestAnimationFrame(sbUpd); });
 listEl.addEventListener('click', function (e) {
   var f = e.target.closest('[data-fav]');
   if (f) { toggleFav(view[+f.dataset.fav]); e.stopPropagation(); return; }
@@ -2857,7 +2943,7 @@ listEl.addEventListener('click', function (e) {
 function openItem(c) { if (!c) return; if (c.kind === 'series') openSeries(c); else play(c, view); }
 function toggleFav(c) {
   if (!c) return;
-  favs.has(c.key) ? favs.delete(c.key) : favs.add(c.key);
+  if (favOf(c)) { favs.delete(c.key); (c._vers || []).forEach(function (v) { favs.delete(v.key); }); } else favs.add(c.key);
   lsSet('favs', Array.from(favs));
   if (group === '__fav' && !sv) refilter(false); else { rowsCache = {}; innerEl.innerHTML = ''; drawRows(); }
   renderGroups();
@@ -3978,7 +4064,7 @@ function play(c, list) {
       list = list.map(function (x) { var a = lightPick(x); if (a && x === c) subs = a; return a || x; });
       if (subs) { toast((net === 'mobil' ? 'Mobil veri' : 'Wi-Fi') + ': “' + c.name + '” yerine “' + subs.name + '” açıldı (RAW / 4K çok veri ister)'); c = subs; }
     }
-    var slim = list.map(function (x) { return { name: x.name, url: x.url, group: x.group, logo: x.logo, ua: x.ua || settings.ua, referrer: x.referrer, kind: x.kind || 'live', series: x.seriesName || '', season: x.season || 0, ep: x.ep || 0, title: x.title || '', plId: (activePl() || {}).id || '' }; });
+    var slim = list.map(function (x) { return { name: x.name, url: x.url, group: x.group, logo: x.logo, ua: x.ua || settings.ua, referrer: x.referrer, kind: x.kind || 'live', series: x.seriesName || '', season: x.season || 0, ep: x.ep || 0, title: x.title || '', plId: (activePl() || {}).id || '', key: x.key, fv: favOf(x) ? 1 : 0, alts: x._vers ? x._vers.slice(0, 8).map(function (v) { return { name: v.name, url: v.url, label: verLabel(v), key: v.key }; }) : undefined }; });
     NATIVE.play(JSON.stringify(slim), list.indexOf(c));
     return;
   }
@@ -4685,7 +4771,7 @@ function epgPump() {
     epgGet(c).then(function () { epgRowUpd(this); }.bind(c), function () {}).then(function () { epgBusy--; epgPump(); });
   }
 }
-function cardRefresh(el, c, i) { el.innerHTML = cardHtml(c, i); var fv = el.querySelector('.fav'); if (fv) fv.classList.toggle('on', favs.has(c.key)); }
+function cardRefresh(el, c, i) { el.innerHTML = cardHtml(c, i); var fv = el.querySelector('.fav'); if (fv) fv.classList.toggle('on', favOf(c)); }
 function epgRowUpd(c) {
   for (var k in rowsCache) { if (view[k] === c) { var nm = rowsCache[k].querySelector('.nm'); if (nm) nm.innerHTML = rowText(c); else if (rowsCache[k]._p) cardRefresh(rowsCache[k], c, +k); } }
   panes.forEach(function (p) { if (p.ch === c && !p.osdEl.classList.contains('hide')) p.showOsd(); });
@@ -5853,6 +5939,7 @@ function uiApply() {
   if (ps) { var to = UI2 ? $('hPl') : document.querySelector('.rail'); if (ps.parentNode !== to) { if (UI2) to.appendChild(ps); else to.insertBefore(ps, $('groups').previousElementSibling); } }
   var tk = $('tvKeys'); if (tk) tk.classList.toggle('on', tvKeysOn());
   b.classList.toggle('tvc', !!(UI2 && (TIZEN || tvOn())));   // TV: liste ekranının üst kısmı iki ince satır
+  requestAnimationFrame(sbUpd);
   $('uiNew').checked = UI2; $('epgOn').checked = EPG_ON; $('logosOn').checked = LOGOS;
 }
 // Ana sayfada kumanda: satırlar sabit sırada — ▲▼ satır değiştirir (en yakın sütuna), ◀▶ yalnız satır içinde gezer
@@ -6118,13 +6205,13 @@ function tvDialogOpen() { var m = document.querySelectorAll('.modal'); for (var 
 function tvFavNow() {
   var c = sv ? sv.s : view[sel]; if (!c) return;
   toggleFav(c);
-  toast((favs.has(c.key) ? '★ Favorilere eklendi: ' : '☆ Favoriden çıkarıldı: ') + c.name);
+  toast((favOf(c) ? '★ Favorilere eklendi: ' : '☆ Favoriden çıkarıldı: ') + c.name);
 }
 function ctxClose() { if (!CTX) return; var d = CTX; CTX = null; d.remove(); if (uiMode === 'list' || !UI2) listEl.focus(); }
 function ctxOpen() {
   if (CTX) return;
   var c = sv ? sv.s : view[sel], rows = [];
-  if (c) rows.push(['fav', (favs.has(c.key) ? '☆ Favoriden çıkar' : '★ Favorilere ekle') + ' · ' + c.name]);
+  if (c) rows.push(['fav', (favOf(c) ? '☆ Favoriden çıkar' : '★ Favorilere ekle') + ' · ' + c.name]);
   rows.push(['grp', '☰ Gruplar (grup seç)']);
   if (kind !== 'all') rows.push(['sort', '↕ Grup sırası: ' + grpSortLabel() + '  (değiştir)']);
   rows.push(['favs', group === '__fav' ? '★ Favorilerden çık (tümüne dön)' : '★ Favorileri göster']);
@@ -6198,7 +6285,7 @@ window.addEventListener('keydown', function (e) {
 // Android TV: mod değişince (kumanda algılandı) ipucu çubuğu, "Menü" düğmesi ve afiş yazıları yenilenir
 function tvModeChanged() {
   var k = $('tvKeys'); if (k) k.classList.toggle('on', tvKeysOn());
-  document.body.classList.toggle('tvc', !!(UI2 && (TIZEN || tvOn())));
+  document.body.classList.toggle('tvc', !!(UI2 && (TIZEN || tvOn()))); requestAnimationFrame(sbUpd);
   try {
     renderChips(); u2Head();
     if (group === '__all' && tvSortItems()) refilter(true);   // TV kipinde "Tümü" sıralı gelir
@@ -6567,7 +6654,9 @@ window.__iptvHost = {
   epgNow: function (c) { return EPG_ON ? epgNow(c) : null; }, epgNext: function (c) { return EPG_ON ? epgNext(c) : null; },
   epgGet: function (c) { return EPG_ON ? epgGet(c) : Promise.reject(new Error('kapalı')); }, hhmm: hhmm, fmtTime: fmtTime,
   lchGet: lchGet, lchSet: lchSet, subStyle: function () { return SUBST; }, ua: function () { return settings.ua || ''; },
-  ext: function (c) { return extSubLoad(c); }, toast: function (m) { toast(m); }
+  ext: function (c) { return extSubLoad(c); }, toast: function (m) { toast(m); },
+  favHas: function (c) { return !!c && favOf(c); }, favToggle: function (c) { if (!c) return false; toggleFav(c); return favOf(c); },
+  versions: function (c) { return (c && c._vers) ? c._vers.map(function (v) { return { c: v, label: verLabel(v) }; }) : []; }
 };
 window.__iptvBack = function (idx) {
   var c = typeof idx === 'number' ? playView[idx] : null;
@@ -6594,6 +6683,8 @@ window.__iptvPos = function (o) {
       recents = [c.key].concat(recents.filter(function (k) { return k !== c.key; })).slice(0, 40);
     });
     if ((o.v || []).length) lsSet('recents', recents);
+    var fk = Object.keys(o.f || {});
+    if (fk.length) { fk.forEach(function (k) { if (o.f[k]) favs.add(k); else favs.delete(k); }); lsSet('favs', Array.from(favs)); if (group === '__fav' && !sv) refilter(false); else { rowsCache = {}; innerEl.innerHTML = ''; drawRows(); } }
     renderGroups(); renderHome();
   } catch (e) {}
 };
