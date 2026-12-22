@@ -1,4 +1,4 @@
-<script>window.__tvBuilt="2.1.61";</script>
+<script>window.__tvBuilt="2.1.62";</script>
 <title>Gelecek IPTV</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -4223,9 +4223,10 @@ function slimOf(x, uaJ) {
     (x._vers ? ',"alts":' + JSON.stringify(x._vers.slice(0, 8).map(function (v) { return { name: v.name, url: v.url, label: verLabel(v), key: v.key }; })) : '') + '}';
 }
 /* Bellek azalınca (yerel taraf bildirir): oynatıcıya hazırlanmış kayıt metinleri bırakılır */
+window.__iptvPlayOff = function (tok) { if (tok === playTok) playOff = playOffNext; };   // yerel taraf tam listeyi aldı: __iptvBack indeksi artık tam pencereye göre
 window.__iptvTrim = function () { try { var a = cat && cat.all || []; for (var i = 0; i < a.length; i++) if (a[i]._sj !== undefined) a[i]._sj = undefined; } catch (e) {} };
 var IDLE_MIN = lsGet('idleMin', 90);   // "Hâlâ izliyor musun?" sorusu: kaç dakika kumanda yoksa (0 = kapalı)
-var playOff = 0;   // oynatıcıya giden pencerenin listedeki başlangıcı (__iptvBack indeksi buna eklenir)
+var playOff = 0, playTok = 0, playOffNext = 0;   // oynatıcıya giden pencerenin listedeki başlangıcı (__iptvBack indeksi buna eklenir)
 function play(c, list) {
   if (!c) return;
   perfStart(c);
@@ -4253,23 +4254,28 @@ function play(c, list) {
   }
   if (NATIVE) {   // Android: ExoPlayer tam ekran, kanal değiştirmeli
     playing = c; playView = list;
+    try { if (NATIVE.preconnect && c.url) NATIVE.preconnect(c.url); } catch (e) {}   // DNS önceden çözülür
     // Telefon: mobil veride (ve ayar açıksa Wi-Fi'da) RAW / 4K yerine aynı kanalın FHD / HD sürümü — veri paketi bitmesin, görüntü takılmasın
     var net = '', light = false; try { net = NATIVE.connectionType ? NATIVE.connectionType() : ''; } catch (e) {}
     light = net === 'mobil' || (net === 'wifi' && LIGHT_NET);
     var ci = list.indexOf(c), st = 0, en = list.length;
     if (list.length > 3000) { st = Math.max(0, Math.min(ci - 1000, list.length - 3000)); en = st + 3000; }   // dev listede yalnız çevresi gider (▲▼ ile gezme / oynatıcı listesi bu pencerede)
-    playOff = st;
     var uaJ = JSON.stringify(settings.ua || '');
     var toSlim = function (x) { return slimOf(x, uaJ); };
     var part = list.slice(st, en).map(function (x) { return light ? (lightPick(x) || x) : x; });
     perfMark('liste hazırlandı (' + part.length + ' kayıt)');
     var shown = part[ci - st];
     if (light && shown !== c) { toast((net === 'mobil' ? 'Mobil veri' : 'Wi-Fi') + ': “' + c.name + '” yerine “' + shown.name + '” açıldı (RAW / 4K çok veri ister)'); }
-    var json = '[' + part.map(toSlim).join(',') + ']';
+    // Film / bölümde oynatıcıya önce yalnız seçilenin çevresi gider (3000 kayıtlık metin hazırlamak + ayrıştırmak ~0,3 sn yiyordu);
+    // tam liste oynatma başladıktan sonra arka planda gelir. Canlıda numara listedeki sıraya bağlı olduğu için hep tam pencere gider.
+    var two = c.kind !== 'live' && part.length > 100, p0 = ci - st, s1 = two ? Math.max(0, p0 - 20) : 0, e1 = two ? Math.min(part.length, p0 + 60) : part.length;
+    playOff = st + s1; playTok++;
+    var json = '[' + part.slice(s1, e1).map(toSlim).join(',') + ']';
     try { if (NATIVE.setPlayerOpts) NATIVE.setPlayerOpts(JSON.stringify({ idle: IDLE_MIN })); } catch (e) {}
     perfMark('aktarım hazır');
-    NATIVE.play(json, ci - st);
+    NATIVE.play(json, p0 - s1);
     perfMark('yerel oynatıcı çağrıldı'); window.__perf.done('çağrı bitti');
+    if (two && NATIVE.playerList) { var tok = playTok; setTimeout(function () { if (tok !== playTok) return; try { playOffNext = st; NATIVE.playerList('[' + part.map(toSlim).join(',') + ']', tok); } catch (e) {} }, 1500); }
     setTimeout(sideWork, 300);
     return;
   }
@@ -5317,6 +5323,13 @@ $('btnSettings').onclick = openModal;
    Her sürüme sade Türkçe kısa maddeler. Yeni sürüm eklerken listenin BAŞINA yaz (CI son sürümün maddelerini surum.json'a koyar:
    güncelleme sorulurken pencerede görünür). Güncelleme sonrası ilk açılışta bir kez "Yenilikler" penceresi çıkar. */
 var YENILIKLER = /*YEN*/[
+ { "v": "2.1.62", "n": [
+  "Film açılışı hızlandı: oynatıcıya önce yalnız seçtiğin filmin çevresi gidiyor, tam liste oynatma başlayınca arkadan geliyor. Yayın adresi önceden çözülüyor, görüntü çözücüler önceden ısıtılıyor.",
+  "Açılış kaydı ayrıntılandı (kapsayıcı, çözücüler, ilk ses, tampon). Yavaşlık sürerse Ayarlar'daki hata kaydında nerede beklediği görünür.",
+  "Pencereler (QR ile gönder, paylaş, kumanda eşleştirme, Yenilikler, +18, güncelleme) açılınca kumanda odağı pencerenin içine giriyor, dışarı çıkmıyor; Kapat'a basınca odak açan düğmeye dönüyor. Hata kaydı kutusu ▲▼ ile kayıyor.",
+  "Uygulama içinden güncellerken ekran boş kalmıyor, \"Güncelleme kuruluyor\" açıklaması görünüyor; kapatma işleri arka planda yapılıyor (TV'de donma önlemi).",
+  "Bayi anahtarı yenilendi: eski bayi kodu geçersiz."
+ ] },
  { "v": "2.1.61", "n": [
   "Film açarken uygulamanın çökmesi düzeltildi (TCL). Oynatıcı artık ekran kurulmadan ekrana dokunmuyor.",
   "Ana sayfada alt menü şeridi ortalandı; sürüm yazısı (v2.1.xx) şeridin en sağına, Güncelle'nin yanına alındı. Her cihazda aynı yerde.",
@@ -5798,7 +5811,7 @@ function openShare(id) {
   $('shareLock').checked = false; $('sharePin').value = ''; $('sharePinF').hidden = true;
   $('shareLock').parentNode.hidden = !CAN_LOCK;
   $('shareWa').textContent = NATIVE && NATIVE.shareText ? 'Gönder (WhatsApp…)' : 'WhatsApp';
-  $('shareDlg').hidden = false; shareBuild(); $('shareCopy').focus();
+  $('shareDlg').hidden = false; shareBuild(); $('shareClose').focus();
 }
 function openAppShare() {
   shareMode = 'app'; sharePl = null;
@@ -5807,7 +5820,7 @@ function openAppShare() {
   $('shareLock').checked = false; $('shareLock').parentNode.hidden = true; $('sharePinF').hidden = true;
   $('shareWa').textContent = NATIVE && NATIVE.shareText ? 'Gönder (WhatsApp…)' : 'WhatsApp';
   shareLinkNow = SHARE_BASE; $('shareLink').value = shareLinkNow; qrInto($('shareQr'), shareLinkNow);
-  $('shareDlg').hidden = false; $('shareCopy').focus();
+  $('shareDlg').hidden = false; $('shareClose').focus();
 }
 function shareablePls() { return playlists.filter(function (p) { var t = plType(p); return t === 'm3u' || t === 'xtream'; }); }
 function renderShareRow() {
@@ -5934,7 +5947,7 @@ $('errQr').onclick = function () {
   $('shareLock').checked = false; $('shareLock').parentNode.hidden = true; $('sharePinF').hidden = true;
   $('shareWa').textContent = NATIVE && NATIVE.shareText ? 'Gönder (WhatsApp…)' : 'WhatsApp';
   $('shareLink').value = t; qrInto($('shareQr'), url);
-  $('shareDlg').hidden = false; $('shareCopy').focus();
+  $('shareDlg').hidden = false; $('shareClose').focus();
 };
 var shareErrText = '';
 $('shareLock').onchange = function () { $('sharePinF').hidden = !this.checked; if (this.checked) $('sharePin').focus(); shareBuild(); };
@@ -5951,7 +5964,7 @@ $('shareWa').onclick = function () {
 /* ---------- bayi modu: paylaşma yalnız bayi kodu girilen cihazda ----------
    Kod programın içinde açık yazılı durmaz, yalnızca tuzlu SHA-256 karşılığı var.
    Açmak için: Listeler penceresinin en altındaki sürüm yazısına 5 kez dokun (ya da üstündeyken Enter). */
-var BAYI_H = '2f12df5eceaf43db51a315c7993ba2a1db195ec7b48c32430ea7b4fc3effc6e5';
+var BAYI_H = 'efcf9a44f66677733ab28f3bc89a0e91dcd50f03ec9a5a4d288aad338da06eda';
 var BAYI = lsGet('bayi', false) === BAYI_H;
 var bayiTaps = 0, bayiTapT = 0;
 function bayiTap() {
@@ -6682,6 +6695,44 @@ function tvStopTyping() {
   if (t) { t.readOnly = true; t._kbRO = true; }   // odak aynı kutuda kalır, yalnız yazma kapanır
   tvKeyboard(false);
 }
+/* Pencere odak tuzağı (Android TV + Samsung): pencere açılınca odak içeri girer (ilk düğme), dışarı çıkamaz,
+   kayıt kutusu ▲▼ ile kayar, pencere kapanınca odak pencereyi açan düğmeye döner. Aşağıdaki gezinti kodlarından ÖNCE kaydolur. */
+if (NATIVE || TIZEN) (function () {
+  var FOCS = 'button:not([disabled]), input:not([disabled]):not([type="hidden"]):not([readonly]), select:not([disabled]), [tabindex]:not([tabindex="-1"]):not(textarea)';
+  var opener = null, wasOpen = false;
+  function vis(m) { return !m.hidden && m.getClientRects().length > 0; }
+  function topM() { var a = [].filter.call(document.querySelectorAll('.modal'), vis); return a.length ? a[a.length - 1] : null; }
+  function items(root) { return [].filter.call(root.querySelectorAll(FOCS), function (x) { var r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !x.closest('[hidden]'); }); }
+  function inModal(el) { return !!(el && el.closest && el.closest('.modal')); }
+  document.addEventListener('focusin', function (e) { var t = e.target; if (t && t !== document.body && !inModal(t)) opener = t; }, true);
+  function sync() {
+    var m = topM(), a = document.activeElement;
+    if (m) {
+      wasOpen = true;
+      if (!m.contains(a)) { var l = items(m); if (l.length) l[0].focus(); }
+    } else if (wasOpen) {
+      wasOpen = false;
+      if ((!a || a === document.body || inModal(a) || (a.closest && a.closest('[hidden]'))) && opener && document.contains(opener) && opener.getClientRects().length) opener.focus();
+    }
+  }
+  function later() { sync(); setTimeout(sync, 0); setTimeout(sync, 120); }
+  new MutationObserver(later).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  document.addEventListener('focusin', function (e) { var m = topM(); if (m && !m.contains(e.target)) sync(); }, true);   // odak dışarı kaçarsa geri çekilir
+  window.__modalTrapSync = sync;
+  window.addEventListener('keydown', function (e) {
+    var m = topM(); if (!m) return;
+    var k = e.keyCode, a = document.activeElement;
+    if (!m.contains(a)) {   // odak pencere dışında kaldıysa: tuş arkadaki sayfaya gitmez, odak içeri alınır
+      sync();
+      if (k >= 37 && k <= 40 || k === 13 || k === 9 || k === 32) { e.preventDefault(); e.stopImmediatePropagation(); }
+      return;
+    }
+    if (a.tagName === 'TEXTAREA' && (k === 38 || k === 40) && a.scrollHeight > a.clientHeight + 2) {   // kayıt kutusu: ▲▼ ile kayar, ucuna gelince öbür düğmeye geçer
+      var d = k === 40 ? 1 : -1, uc = d > 0 ? a.scrollTop + a.clientHeight >= a.scrollHeight - 2 : a.scrollTop <= 0;
+      if (!uc) { a.scrollTop += d * Math.max(24, a.clientHeight * 0.6); e.preventDefault(); e.stopImmediatePropagation(); }
+    }
+  }, true);
+})();
 if (NATIVE) (function () {
   var KEY = { 37: 'l', 38: 'u', 39: 'r', 40: 'd' };
   var FOC = 'button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea, a[href], [tabindex]:not([tabindex="-1"])';
@@ -6793,7 +6844,7 @@ if (NATIVE && NATIVE.logError) {
 /* ---------- +18 sıfırlama kodu: talep no + tarih -> 6 hane (HMAC-SHA256) ----------
    Anahtar = PBKDF2-SHA256(bayi kodunun özeti, sabit tuz, 20000). Bayi kodunun kendisi uygulamada yoktur.
    Aynı hesap bayi aracı sayfasında (bayi.html) da yapılır; tek bir yöntem, iki yerde aynı sonuç. */
-var RS_KEY_ENC = 'bb76c379dcdd82fd14e343809e085aaecc21e51678d110453e798c8e5bc14bbe';   // scripts/bayi-anahtar.mjs doldurur (maskelenmiş türetilmiş anahtar; bayi kodu burada YOK)
+var RS_KEY_ENC = 'c1377f677264cf1937eaf32969543baea6f2095250e820543a0b96e2998b42c5';   // scripts/bayi-anahtar.mjs doldurur (maskelenmiş türetilmiş anahtar; bayi kodu burada YOK)
 var RS = (function () {
   var K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
     0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
