@@ -1,4 +1,4 @@
-<script>window.__tvBuilt="2.1.54";</script>
+<script>window.__tvBuilt="2.1.55";</script>
 <title>Gelecek IPTV</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -623,6 +623,45 @@ body.ui2.in-sv .tv-keys, body.ui2.grp-open .tv-keys { display: none; }
 .ctx-list { display: grid; gap: 8px; margin: 10px 0 4px; }
 .ctx-list .btn { text-align: left; justify-content: flex-start; white-space: normal; }
 .tag.rate { color: var(--tally); }
+/* TV liste ekrani (Android TV + Samsung): ust kisim iki ince satir.
+   1. satir: Geri + baslik + adet (sayi bir kere). 2. satir: arama · gruplar · favori · son · menu · afis/liste dugmesi.
+   Eski "TUM FILMLER ... adet ... LISTE" satiri kalkti (adet 1. satirda, grup adi grup dugmesinde, afis dugmesi 2. satirda). */
+html body.ui2.tvc.u-list:not(.is-fs) .rundown { display: grid; grid-template-columns: minmax(150px, 30%) minmax(0, 1fr) auto; grid-template-rows: auto auto minmax(0, 1fr); position: relative; }
+html body.ui2.tvc .u2-head { grid-column: 1 / -1; grid-row: 1; padding: 6px 14px 4px; gap: 10px; min-height: 0; box-sizing: border-box; }
+html body.ui2.tvc .u2-back { height: 34px; padding: 0 12px 0 8px; font-size: 16px; border-radius: 10px; border-width: 2px; }
+html body.ui2.tvc .u2-back svg { width: 18px; height: 18px; }
+html body.ui2.tvc .u2-t { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+html body.ui2.tvc .u2-t b { font-size: 20px; }
+html body.ui2.tvc .u2-t small { font-size: 12px; white-space: nowrap; }
+html body.ui2.tvc .search { grid-column: 1; grid-row: 2; position: static; width: auto; padding: 0 0 6px 14px; border: 0; }
+html body.ui2.tvc .search input { height: 34px; font-size: 14px; border-radius: 10px; padding: 4px 10px; }
+html body.ui2.tvc .u2-chips { grid-column: 2; grid-row: 2; padding: 0 8px 6px; border: 0; gap: 6px; flex-wrap: nowrap; align-items: center; min-width: 0; overflow: hidden; }
+html body.ui2.tvc .chip { padding: 5px 12px; font-size: 13px; flex: none; }
+html body.ui2.tvc .chip.pick { flex: 1 1 auto; min-width: 0; }
+html body.ui2.tvc .list-head, html body.ui2.tvc .list-head .lh-r { display: contents; }
+html body.ui2.tvc #listTitle, html body.ui2.tvc #listCount { display: none; }
+html body.ui2.tvc #btnPoster { grid-column: 3; grid-row: 2; align-self: start; margin: 0 14px 6px 0; height: 34px; padding: 0 10px; }
+html body.ui2.tvc .u2-seasons:not([hidden]) { grid-column: 2 / -1; grid-row: 2; display: flex; overflow-x: auto; gap: 6px; padding: 0 14px 6px 8px; border: 0; scrollbar-width: none; }
+html body.ui2.tvc .season { height: 34px; flex: none; grid-auto-flow: column; align-items: center; gap: 6px; padding: 0 12px; }
+html body.ui2.tvc .list { grid-column: 1 / -1; grid-row: 3; box-shadow: inset 0 1px 0 var(--line); }
+html body.ui2.tvc .tv-keys { position: absolute; top: 10px; right: 14px; max-width: calc(100% - 330px); flex-wrap: nowrap; overflow: hidden; padding: 0; gap: 14px; font-size: 11px; white-space: nowrap; }
+html body.ui2.tvc .tv-keys span { flex: none; }
+/* Android TV: taşma payı (overscan) ve ana sayfa. Hiçbir öğe ekranın kenarına yapışmaz; menü tek satıra sığar; şeritler (İzlemeye devam et...) görünür kalır. */
+html.is-android body.ui2.tvc .rundown { padding: 0 3vw 1.5vh 2.5vw; box-sizing: border-box; }
+html.is-android body.ui2.tvc .home { justify-content: flex-start; padding: 2.5vh 3vw 1.5vh; gap: 12px; box-sizing: border-box; }
+html.is-android body.ui2.tvc .h-brand { top: 2.5vh; left: 3vw; }
+html.is-android body.ui2.tvc .h-tiles { width: min(960px, 100%); align-self: center; }
+html.is-android body.ui2.tvc .h-tile { min-height: 0; height: 104px; }
+html.is-android body.ui2.tvc .h-strips { width: min(960px, 100%); align-self: center; gap: 8px; }
+html.is-android body.ui2.tvc .h-strip h3 { margin-bottom: 4px; }
+html.is-android body.ui2.tvc .h-it { height: 52px; }
+html.is-android body.ui2.tvc .h-it .hi-l { width: 40px; height: 40px; }
+html.is-android body.ui2.tvc .h-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+html.is-android body.ui2.tvc .h-links { flex-wrap: nowrap; justify-content: center; gap: 0; padding-top: 6px; overflow: hidden; width: 100%; }
+html.is-android body.ui2.tvc .h-links button { padding: 8px 8px; gap: 6px; font-size: 14px; white-space: nowrap; flex: none; }
+html.is-android body.ui2.tvc .h-links button svg { width: 16px; height: 16px; }
+@media (max-height: 520px) { html.is-android body.ui2.tvc .h-tile { height: 72px; } }
+@media (max-width: 900px) { html.is-android body.ui2.tvc .h-links button { padding: 7px 5px; gap: 4px; font-size: 12.5px; } html.is-android body.ui2.tvc .h-links button svg { width: 14px; height: 14px; } }
 </style>
 
 <div class="app" id="app">
@@ -789,6 +828,12 @@ body.ui2.in-sv .tv-keys, body.ui2.grp-open .tv-keys { display: none; }
       <p class="hint" id="errHint">Uygulama çökerse ya da bir hata olursa burada görünür. WhatsApp ile gönderirsen sorunu birlikte çözeriz.</p>
       <textarea id="errText" rows="7" readonly spellcheck="false" style="width:100%"></textarea>
       <div class="row-actions" style="justify-content:flex-start;flex-wrap:wrap"><button class="btn ghost" type="button" id="errShare">Paylaş (WhatsApp…)</button><button class="btn ghost" type="button" id="errQr">Telefona QR ile gönder</button></div>
+    </div>
+    <div id="keyBox" hidden>
+      <h3>Son basılan tuşlar</h3>
+      <p class="hint">Kumandada bir tuşa bas, sonra buraya gelip Yenile'ye bas: tuşun kodu görünür (yön ve Tamam tuşları yazılmaz). Renkli tuşa basınca burada hiçbir şey çıkmıyorsa TV sistemi o tuşu yakalıyor, uygulamaya göndermiyor demektir.</p>
+      <textarea id="keyText" rows="6" readonly spellcheck="false" style="width:100%"></textarea>
+      <div class="row-actions" style="justify-content:flex-start"><button class="btn ghost" type="button" id="keyRefresh">Yenile</button></div>
     </div>
     <h3>Gelişmiş</h3>
     <div class="field"><label for="fUa">User-Agent (boş bırakılabilir)</label><input id="fUa" placeholder="Örn. VLC/3.0.20"></div>
@@ -2489,8 +2534,26 @@ function renderGroups() {
   renderChips(); u2Head(); renderHome();
   function opt(x) { return '<option value="' + esc(x) + '">' + esc(groupLabel(x)) + '</option>'; }
 }
-function grpSortLabel() { return GRPSORT === 'az' ? 'A → Z' : GRPSORT === 'za' ? 'Z → A' : 'listedeki sıra'; }
-function grpSortSet(m) { GRPSORT = m; lsSet('grpSort', m); cat.groups = {}; renderGroups(); toast('Grup sırası: ' + grpSortLabel()); }
+/* Android TV: film / dizi "Tümü" listesi sağlayıcının sırasıyla (Belgeseller önde vb.) değil, mantıklı sırayla gelir:
+   varsayılan en yeni önce (yıl), yeşil tuşla A → Z / Z → A. Veri değişmez, yalnız gösterim sırası. */
+function tvSortItems() { return !sv && tvOn() && !TIZEN && (kind === 'movie' || kind === 'series'); }
+function tvSortAll(items) {
+  var key = GRPSORT || 'new', memo = items._ts || (items._ts = {});
+  if (memo[key]) return memo[key];
+  var d = items.map(function (c, i) {
+    var np = nameParts(c), t = np ? np.title : String(c.name || '');
+    return { c: c, i: i, k: norm(t), y: +c.year || (np && +np.year) || 0 };
+  });
+  d.sort(key === 'az' ? function (a, b) { return a.k < b.k ? -1 : a.k > b.k ? 1 : a.i - b.i; }
+    : key === 'za' ? function (a, b) { return a.k < b.k ? 1 : a.k > b.k ? -1 : a.i - b.i; }
+    : function (a, b) { return b.y - a.y || a.i - b.i; });
+  return (memo[key] = d.map(function (x) { return x.c; }));
+}
+function grpSortLabel() { return GRPSORT === 'az' ? 'A → Z' : GRPSORT === 'za' ? 'Z → A' : (tvSortItems() ? 'en yeni önce' : 'listedeki sıra'); }
+function grpSortSet(m) {
+  GRPSORT = m; lsSet('grpSort', m); cat.groups = {}; renderGroups(); toast('Sıralama: ' + grpSortLabel());
+  if (group === '__all' && tvSortItems()) refilter(true);
+}
 function grpSortNext() { grpSortSet(GRPSORT === '' ? 'az' : GRPSORT === 'az' ? 'za' : ''); }
 function grpBtn(g, n) { return '<button class="grp" data-g="' + esc(g) + '" aria-current="' + (g === group) + '"><span>' + esc(groupLabel(g)) + '</span><span class="n">' + (n || 0).toLocaleString('tr-TR') + '</span></button>'; }
 function countFavs() { var n = 0; kindItems().forEach(function (c) { if (favs.has(c.key)) n++; }); return n; }
@@ -2591,7 +2654,7 @@ function norm(s) { return s.toLocaleLowerCase('tr').normalize('NFD').replace(/[�
 function refilter(resetScroll) {
   var src, items = kindItems();
   if (sv) src = sv.eps ? sv.eps.filter(function (e) { return e.season === sv.season; }) : [];
-  else if (group === '__all') src = items;
+  else if (group === '__all') src = tvSortItems() ? tvSortAll(items) : items;
   else if (group === '__fav') src = items.filter(function (c) { return favs.has(c.key); });
   else if (group === '__recent') src = recentItems();
   else src = items.filter(function (c) { return c.group === group; });
@@ -2603,6 +2666,7 @@ function refilter(resetScroll) {
   var word = sv ? 'bölüm' : KIND_WORD[kind];
   $('listTitle').textContent = sv ? 'Sezon ' + sv.season : groupLabel(group);
   $('listCount').textContent = view.length.toLocaleString('tr-TR') + ' ' + word;
+  tvcN = view.length; if (UI2) u2Head();
   if (resetScroll) { sel = 0; listEl.scrollTop = 0; }
   if (playing) { var i = view.findIndex(function (x) { return x.key === playing.key; }); if (i > -1 && resetScroll) { sel = i; } }
   innerEl.innerHTML = '';
@@ -2613,8 +2677,8 @@ function refilter(resetScroll) {
     $('listCount').textContent = '0 ' + word;
     return;
   }
-  var G = grid(); gridW = listEl.clientWidth;
-  innerEl.style.height = (Math.ceil(view.length / G.cols) * G.h) + 'px';
+  var G = grid(); gridW = listEl.clientWidth; gridH = listEl.clientHeight;
+  innerEl.style.height = (Math.ceil(view.length / G.cols) * G.h + gridPad(G)) + 'px';
   updPosterBtn();
   drawRows(); ensureVisible(sel);
 }
@@ -2630,9 +2694,28 @@ if (TIZEN && !lsGet('poster3', false)) { POSTER.movie = POSTER.series = POSTER.l
 function row3() { return kind === 'live' || TIZEN; }   // yatık kart (solda resim, sağda yazı): canlıda her yerde, film / dizide TV'de
 function gridKind() { return kind === 'movie' || kind === 'series' || kind === 'live'; }
 function posterOn() { return !sv && gridKind() && !!POSTER[kind]; }
+/* ---------- Android TV: liste ekranına tam oturan sıralar ----------
+   Afiş / kanal kartları listenin yüksekliğine bölünür: en az 2 sıra, hiçbiri yarım kalmaz; kaydırma sıra başına oturur. */
+var tvcN = -1;   // başlıkta gösterilen liste adedi (-1: henüz bilinmiyor)
+function tvFit() { return tvOn() && !TIZEN; }
+function tvGrid(W) {
+  var ch = listEl.clientHeight; if (ch < 160) return null;
+  var rows, h, cols;
+  if (kind === 'live') { cols = Math.max(2, Math.floor(W / 280)); rows = Math.max(2, Math.floor(ch / 78)); }
+  else {
+    var c0 = Math.max(2, Math.floor(W / 136)), nh = Math.round((W / c0 - 12) * 1.5 + 58);
+    rows = Math.max(2, Math.floor(ch / nh));
+    cols = Math.max(2, Math.min(Math.round(W / (((Math.floor(ch / rows)) - 58) / 1.5 + 12)), Math.floor(W / 96)));
+  }
+  h = ch / rows;   // kesirli yükseklik: sıralar listeye tam bölünür, alttaki sıra hiç dışarı sızmaz
+  return { cols: cols, w: W / cols, h: h };
+}
+// listenin altında kalan birkaç piksel boşluk: son kaydırma de sıra başına otursun
+function gridPad(G) { if (!tvFit()) return 0; var ch = listEl.clientHeight, p = ch > G.h ? ch - Math.floor(ch / G.h + 1e-6) * G.h : 0; return p < 0.5 ? 0 : p; }
 function grid() {
-  if (!posterOn()) { var h = rowH(); return { cols: 1, w: 0, h: h }; }
+  if (!posterOn()) { var h = rowH(); if (tvFit()) { var lh = listEl.clientHeight; if (lh >= h * 2) h = lh / Math.floor(lh / h); } return { cols: 1, w: 0, h: h }; }   // TV: satırlar listeye tam bölünür
   var W = listEl.clientWidth || 320;
+  if (tvFit()) { var tg = tvGrid(W); if (tg) return tg; }
   if (kind === 'live') { var lc = TIZEN ? 3 : Math.max(2, Math.floor(W / 280)), lw = W / lc; return { cols: lc, w: lw, h: TIZEN ? 96 : 78 }; }
   if (TIZEN) return { cols: 3, w: W / 3, h: 112 };   // TV film / dizi: 3'lü yatık kart, solda küçük afiş   // yatık kart: solda logo, sağda ad + program
   var cols = Math.max(2, Math.floor(W / 136)), w = W / cols;
@@ -2649,8 +2732,8 @@ function togglePoster() {
   POSTER[kind] = !posterOn(); lsSet('poster', POSTER); refilter(false); updPosterBtn();
 }
 $('btnPoster').addEventListener('click', togglePoster);
-var gridW = 0;
-function gridRelayout() { if (posterOn() && listEl.clientWidth && listEl.clientWidth !== gridW) { gridW = listEl.clientWidth; var k = sel; refilter(false); sel = k; ensureVisible(sel); } }
+var gridW = 0, gridH = 0;
+function gridRelayout() { if (posterOn() && listEl.clientWidth && (listEl.clientWidth !== gridW || (tvFit() && listEl.clientHeight !== gridH))) { gridW = listEl.clientWidth; gridH = listEl.clientHeight; var k = sel; refilter(false); sel = k; ensureVisible(sel); } }
 if (window.ResizeObserver) new ResizeObserver(function () { requestAnimationFrame(gridRelayout); }).observe(listEl);
 else window.addEventListener('resize', gridRelayout);
 
@@ -2747,6 +2830,15 @@ function cardHtml(c, i) {
 }
 function ensureVisible(i) {
   var G = grid(), h = G.h, t = Math.floor(i / G.cols) * h;
+  if (tvFit() && listEl.clientHeight >= h) {
+    // Android TV: seçili sıra ve bir üstündeki sıra her zaman tam görünür; kaydırma sıra başına oturur (hiçbir kart yarım kalmaz)
+    var r = Math.floor(i / G.cols), vis = Math.max(1, Math.floor(listEl.clientHeight / h)), f = Math.round(listEl.scrollTop / h);
+    var lo = r - vis + 1, hi = Math.max(0, r - 1);
+    if (f < lo) f = lo;
+    if (f > hi && vis > 1) f = hi;
+    listEl.scrollTop = Math.max(0, f) * h;
+    drawRows(); return;
+  }
   if (t < listEl.scrollTop) listEl.scrollTop = t;
   else if (t + h > listEl.scrollTop + listEl.clientHeight) listEl.scrollTop = t + h - listEl.clientHeight;
   drawRows();
@@ -5187,7 +5279,7 @@ document.addEventListener('keydown', function (e) {
   if (e.key === 'Backspace' && UI2 && !inInput && !document.body.classList.contains('is-fs')) { e.preventDefault(); return uiBack(); }
   switch (e.key) {
     case 'ArrowDown': if (inList) { e.preventDefault(); select(sel + grid().cols); } else if (inGroups) { e.preventDefault(); moveGroupFocus(1); } break;
-    case 'ArrowUp': if (inList) { e.preventDefault(); if (sel < grid().cols && window.__tzMove) { window.__tzMove(listEl, 'u'); } else if (grid().cols > 1 && sel < grid().cols && UI2) { var c0 = $('u2Chips').querySelector('[aria-current="true"]') || $('u2Chips').firstChild; if (c0) c0.focus(); } else select(sel - grid().cols); } else if (inGroups) { e.preventDefault(); moveGroupFocus(-1); } break;
+    case 'ArrowUp': if (inList) { e.preventDefault(); if (sel < grid().cols && window.__tzMove) { window.__tzMove(listEl, 'u'); } else if (sel < grid().cols && UI2 && (grid().cols > 1 || tvOn())) { var c0 = $('u2Chips').querySelector('[aria-current="true"]') || $('u2Chips').firstChild; if (c0) c0.focus(); } else select(sel - grid().cols); } else if (inGroups) { e.preventDefault(); moveGroupFocus(-1); } break;
     case 'PageDown': case 'ChannelDown': e.preventDefault(); if (inList) select(sel + 10); else zap(1); break;
     case 'PageUp': case 'ChannelUp': e.preventDefault(); if (inList) select(sel - 10); else zap(-1); break;
     case 'Enter': if (numBuf) { e.preventDefault(); numCommit(); break; } if (inList && view[sel]) { e.preventDefault(); openItem(view[sel]); } else if (e.target.tagName !== 'BUTTON' && active && active.ch && !active.hls && !active.mts && !active.video.src) { e.preventDefault(); active.retry = 0; active.start(); } break;
@@ -5395,7 +5487,14 @@ function shareMsg() {
 }
 /* ---------- Android: son hata kaydı (cihaz, Android, WebView, bellek, hata metni) ---------- */
 function errReport() { try { return (NATIVE.lastReport() || '').trim() || ('Hata kaydı yok.\n' + (NATIVE.deviceInfo ? NATIVE.deviceInfo() : '')); } catch (e) { return ''; } }
+function keyBoxFill() {
+  var on = !!(NATIVE && NATIVE.lastKeys); $('keyBox').hidden = !on; if (!on) return;
+  var t = ''; try { t = NATIVE.lastKeys() || ''; } catch (e) {}
+  $('keyText').value = t || 'Henüz tuş kaydı yok. Kumandada bir tuşa bas, sonra Yenile\'ye bas.';
+}
+$('keyRefresh').onclick = keyBoxFill;
 function errBoxFill() {
+  keyBoxFill();
   var on = !!(NATIVE && NATIVE.lastReport); $('errBox').hidden = !on; if (!on) return;
   $('errText').value = errReport();
   $('errHint').textContent = 'Uygulama çökerse ya da bir hata olursa burada görünür. Paylaş düğmesiyle WhatsApp\'a gönderirsen sorunu birlikte çözeriz.';
@@ -5752,7 +5851,8 @@ function uiApply() {
   // liste seçimi + ayarlar düğmesi yeni görünümde soldaki menünün altında
   var ps = document.querySelector('.pl-select');
   if (ps) { var to = UI2 ? $('hPl') : document.querySelector('.rail'); if (ps.parentNode !== to) { if (UI2) to.appendChild(ps); else to.insertBefore(ps, $('groups').previousElementSibling); } }
-  var tk = $('tvKeys'); if (tk) tk.classList.toggle('on', !!(TIZEN || tvOn()));
+  var tk = $('tvKeys'); if (tk) tk.classList.toggle('on', tvKeysOn());
+  b.classList.toggle('tvc', !!(UI2 && (TIZEN || tvOn())));   // TV: liste ekranının üst kısmı iki ince satır
   $('uiNew').checked = UI2; $('epgOn').checked = EPG_ON; $('logosOn').checked = LOGOS;
 }
 // Ana sayfada kumanda: satırlar sabit sırada — ▲▼ satır değiştirir (en yakın sütuna), ◀▶ yalnız satır içinde gezer
@@ -5790,7 +5890,7 @@ function posItem(k) {
 }
 function stripData() {
   if (listLoading || !cat.all) return [];
-  var N = TIZEN ? 4 : PLATFORM === 'android' ? 6 : 4, out = [];
+  var N = TIZEN ? 4 : PLATFORM === 'android' ? (tvOn() ? 4 : 6) : 4, out = [];
   var cont = Object.keys(POS).filter(function (k) { return POS[k][1] > 0; }).sort(function (a, b) { return (POS[b][2] || 0) - (POS[a][2] || 0); })
     .map(posItem).filter(function (c) { return c && (c.kind === 'movie' || c.kind === 'episode') && visibleItem(c); }).slice(0, N);
   if (cont.length) out.push({ id: 'cont', t: 'İzlemeye devam et', items: cont });
@@ -5847,7 +5947,7 @@ function u2Head() {
   $('u2Title').textContent = sv ? sv.s.name : KIND_TITLE[kind] || 'Liste';
   $('u2BackT').textContent = sv ? (kind === 'series' ? 'Diziler' : 'Geri') : 'Geri';
   $('u2Count').textContent = sv ? (sv.seasons.length ? sv.seasons.length + ' sezon · ' + (sv.eps || []).length + ' bölüm' : '') :
-    kindItems().length.toLocaleString('tr-TR') + ' ' + (KIND_WORD[kind] || 'öğe');
+    (tvcN >= 0 && document.body.classList.contains('tvc') ? tvcN : kindItems().length).toLocaleString('tr-TR') + ' ' + (KIND_WORD[kind] || 'öğe');   // TV: listedeki (grup / arama sonrası) sayı başlıkta, bir kere
 }
 // Gruplar tek düğmede (seçili grubun adı yazar, basınca grup listesi açılır) + Favoriler + Son izlenenler
 function renderChips() {
@@ -5955,6 +6055,27 @@ document.addEventListener('keydown', function (e) {
   }
   if ((inSeasons || inChips) && e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); listEl.focus(); return; }
 }, true);
+// Android TV liste ekranının üst satırları: Geri · [arama · gruplar · favori · son · menü · afiş düğmesi] — oklarla her öğeye geçilir
+document.addEventListener('keydown', function (e) {
+  if (!UI2 || !tvOn() || TIZEN || uiMode !== 'list' || e.defaultPrevented || grpOpen || CTX || tvDialogOpen()) return;
+  var k = e.key; if (k !== 'ArrowLeft' && k !== 'ArrowRight' && k !== 'ArrowUp' && k !== 'ArrowDown') return;
+  var a = document.activeElement; if (!a || (tvIsText(a) && !a.readOnly)) return;
+  var vis = function (x) { return x && !x.hidden && x.getClientRects().length > 0; };
+  var back = $('u2Back'), row = [$('q')];
+  [].forEach.call($('u2Chips').children, function (b) { row.push(b); });
+  [].forEach.call($('u2Seasons').children, function (b) { row.push(b); });
+  row.push($('btnPoster'));
+  row = row.filter(vis);
+  var i = row.indexOf(a), done = true;
+  if (a === back) { if ((k === 'ArrowDown' || k === 'ArrowRight') && row[0]) row[0].focus(); }
+  else if (i < 0) return;
+  else if (k === 'ArrowLeft') { if (i > 0) row[i - 1].focus(); else back.focus(); }
+  else if (k === 'ArrowRight') { if (i < row.length - 1) row[i + 1].focus(); }
+  else if (k === 'ArrowUp') back.focus();
+  else if (a !== $('q')) listEl.focus();   // aşağı: arama kutusunda var olan davranış (listenin ilk satırı) sürer
+  else return;
+  if (done) { e.preventDefault(); e.stopPropagation(); }
+}, true);
 // Android geri tuşu: önce panel / dizi / liste kapanır, ana sayfadaysa uygulama kapanır
 
 /* sol sütun genişliği: kenarı sürükle (ya da odaklayıp ← →), çift tık varsayılan */
@@ -6008,6 +6129,7 @@ function ctxOpen() {
   if (kind !== 'all') rows.push(['sort', '↕ Grup sırası: ' + grpSortLabel() + '  (değiştir)']);
   rows.push(['favs', group === '__fav' ? '★ Favorilerden çık (tümüne dön)' : '★ Favorileri göster']);
   rows.push(['recent', group === '__recent' ? '↺ Son izlenenlerden çık' : '↺ Son izlenenleri göster']);
+  if (NATIVE) rows.push(['light', 'Wi-Fi\'da RAW / 4K yerine FHD aç: ' + (LIGHT_NET ? 'Açık' : 'Kapalı') + '  (değiştir)']);   // Samsung'daki seçenekle aynı
   rows.push(['close', 'Kapat']);
   var d = document.createElement('div'); d.className = 'modal'; d.id = 'ctxDlg';
   d.innerHTML = '<div class="sheet share-sheet" role="dialog" aria-modal="true" aria-label="Menü"><h2>Menü</h2><div class="ctx-list">' +
@@ -6017,12 +6139,20 @@ function ctxOpen() {
     var a = b.dataset.ca; ctxClose();
     if (a === 'fav') tvFavNow(); else if (a === 'grp') tvKeyDo('red'); else if (a === 'sort') grpSortNext();
     else if (a === 'favs') setGroup(group === '__fav' ? '__all' : '__fav'); else if (a === 'recent') setGroup(group === '__recent' ? '__all' : '__recent');
+    else if (a === 'light') { LIGHT_NET = !LIGHT_NET; lsSet('lightNet', LIGHT_NET); $('lightOn').checked = LIGHT_NET; toast('Wi-Fi\'da RAW / 4K yerine FHD: ' + (LIGHT_NET ? 'açık' : 'kapalı')); }
   });
   d.addEventListener('keydown', function (e) { if (e.key === 'Escape' || e.key === 'Backspace' || e.key === 'XF86Back' || e.keyCode === 10009) { e.preventDefault(); e.stopPropagation(); ctxClose(); } });
   document.body.appendChild(d); CTX = d;
   var f = d.querySelector('button'); if (f) f.focus();
 }
+// Renkli tuş ipucu satırı yalnız tuşları gerçekten çalışan cihazda görünür: Samsung'da hep, Android'de ilk renkli tuş basılınca (TCL gibi sistemi yakalayanlarda hiç çıkmaz)
+function tvKeysOn() { return !!(TIZEN || (tvOn() && lsGet('colorKeys', false))); }
+function tvColorSeen(name) {
+  if (!/^(red|green|yellow|blue)$/.test(name) || lsGet('colorKeys', false)) return;
+  lsSet('colorKeys', true); var k = $('tvKeys'); if (k) k.classList.toggle('on', tvKeysOn());
+}
 function tvKeyDo(name) {
+  tvColorSeen(name);
   if (TIZEN && TIZEN.isOpen && TIZEN.isOpen()) return false;
   if (CTX) { if (name === 'menu') { ctxClose(); return true; } return false; }
   if (tvDialogOpen()) return false;
@@ -6040,6 +6170,24 @@ function tvKeyDo(name) {
   return false;
 }
 window.__tvKey = function (n) { try { return !!tvKeyDo(String(n)); } catch (e) { return false; } };
+/* Tamam'a UZUN basma (TV, listede seçili afiş / kanal): favoriye ekler / çıkarır. Kısa basma eskisi gibi açar (tuş bırakılınca).
+   Renkli tuşa bağlı değil: renkli tuşu olmayan ya da sistemin yakaladığı kumandalarda da çalışır. */
+var okAt = 0, okT = 0, okLong = false, okDown = false;
+window.addEventListener('keydown', function (e) {
+  if (e.keyCode !== 13 && e.key !== 'Enter') return;
+  if (!(TIZEN || tvOn()) || e.__rmt || !UI2 || uiMode !== 'list' || document.activeElement !== listEl) return;
+  if (grpOpen || CTX || tvDialogOpen() || !view.length || (TIZEN && TIZEN.isOpen && TIZEN.isOpen())) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (okDown && Date.now() - okAt > 2000) okDown = false;   // bırakma olayı kaçtıysa takılı kalmasın
+  if (e.repeat || okDown) return;
+  okDown = true; okLong = false; okAt = Date.now();
+  clearTimeout(okT); okT = setTimeout(function () { okLong = true; tvFavNow(); }, 650);
+}, true);
+window.addEventListener('keyup', function (e) {
+  if (!okDown || (e.keyCode !== 13 && e.key !== 'Enter')) return;
+  okDown = false; clearTimeout(okT); e.preventDefault(); e.stopImmediatePropagation();
+  if (!okLong && uiMode === 'list' && !CTX && !tvDialogOpen() && view[sel]) openItem(view[sel]);
+}, true);
 var TV_KC = { 403: 'red', 404: 'green', 405: 'yellow', 406: 'blue', 183: 'red', 184: 'green', 185: 'yellow', 186: 'blue' };
 var TV_KN = { ColorF0Red: 'red', ColorF1Green: 'green', ColorF2Yellow: 'yellow', ColorF3Blue: 'blue', ContextMenu: 'menu' };
 window.addEventListener('keydown', function (e) {
@@ -6049,8 +6197,13 @@ window.addEventListener('keydown', function (e) {
 }, true);
 // Android TV: mod değişince (kumanda algılandı) ipucu çubuğu, "Menü" düğmesi ve afiş yazıları yenilenir
 function tvModeChanged() {
-  var k = $('tvKeys'); if (k) k.classList.toggle('on', !!(TIZEN || tvOn()));
-  try { renderChips(); rowsCache = {}; innerEl.innerHTML = ''; drawRows(); } catch (e) {}
+  var k = $('tvKeys'); if (k) k.classList.toggle('on', tvKeysOn());
+  document.body.classList.toggle('tvc', !!(UI2 && (TIZEN || tvOn())));
+  try {
+    renderChips(); u2Head();
+    if (group === '__all' && tvSortItems()) refilter(true);   // TV kipinde "Tümü" sıralı gelir
+    else { rowsCache = {}; innerEl.innerHTML = ''; drawRows(); }
+  } catch (e) {}
 }
 
 /* ================= Android TV: yazı kutusu / ekran klavyesi =================
@@ -6426,6 +6579,23 @@ window.__iptvBack = function (idx) {
     var i = view.indexOf(c); if (i > -1) { sel = i; ensureVisible(i); }
   }
   listEl.focus(); drawRows();
+};
+/* Android: yerel oynatıcı kapanınca izleme konumları ve gezilen kanallar sayfaya bildirilir (İzlemeye devam et · Son izlenen kanallar şeritleri).
+   o = { p: { adres: [konum_ms, süre_ms] }, v: [gezilen kanal adresleri, eskiden yeniye] } */
+window.__iptvPos = function (o) {
+  try {
+    o = o || {}; var m = {};
+    (playView || []).forEach(function (c) { if (c && c.url) m[c.url] = c; });
+    var need = Object.keys(o.p || {}).concat(o.v || []).filter(function (u) { return !m[u]; });
+    if (need.length && cat.all) { var want = {}; need.forEach(function (u) { want[u] = 1; }); cat.all.forEach(function (c) { if (c.url && want[c.url]) m[c.url] = c; }); }
+    Object.keys(o.p || {}).forEach(function (u) { var c = m[u], x = o.p[u]; if (c && x && x[0] > 0) posSave(c, x[0] / 1000, (x[1] || 0) / 1000); });
+    (o.v || []).forEach(function (u) {
+      var c = m[u]; if (!c || c.kind !== 'live') return;
+      recents = [c.key].concat(recents.filter(function (k) { return k !== c.key; })).slice(0, 40);
+    });
+    if ((o.v || []).length) lsSet('recents', recents);
+    renderGroups(); renderHome();
+  } catch (e) {}
 };
 boot();
 })();
