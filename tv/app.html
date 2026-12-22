@@ -1,4 +1,4 @@
-<script>window.__tvBuilt="2.1.60";</script>
+<script>window.__tvBuilt="2.1.61";</script>
 <title>Gelecek IPTV</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -36,6 +36,15 @@
 @media (max-width: 560px) { .share-row { grid-template-columns: 1fr; } }
 .share-qr { display: grid; place-items: center; min-height: 0; }
 .rcv-code { font: 700 34px/1.3 var(--f-mono, monospace); letter-spacing: .12em; color: var(--tally); }
+.modal:has(.qr-sheet) { padding: 4vh 5vw; }   /* TV taşma payı */
+.qr-sheet { display: flex; flex-direction: column; gap: 10px; max-height: 92vh; overflow: hidden; padding: 16px 20px; }
+.qr-sheet > * { flex: none; }
+.qr-sheet .share-qr { flex: 0 1 auto; min-height: 0; overflow: hidden; }
+.qr-sheet .share-qr svg, .qr-sheet .share-qr img { width: auto; height: min(240px, 38vh); aspect-ratio: 1 / 1; max-width: 100%; }
+.qr-sheet textarea { flex: 1 1 auto; min-height: 3.2em; max-height: 22vh; overflow: auto; resize: none; }   /* kayıt yazısı kutuda kaydırılır (kumanda ▲▼) */
+.qr-sheet .row-actions { flex: none; }
+.qr-sheet h2 { font-size: 20px; }
+.qr-sheet .hint { flex: 0 1 auto; overflow: auto; max-height: 20vh; }
 .share-qr svg, .share-qr img { width: min(240px, 70vw); height: auto; background: #fff; border-radius: 8px; padding: 6px; }
 #shareLink, #fCode { width: 100%; background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; font: 12px/1.4 var(--f-mono); resize: vertical; }
 .chk { display: flex; gap: 8px; align-items: center; font-size: 14px; }
@@ -501,6 +510,8 @@ body.ui2 .home { display: flex; flex-direction: column; gap: 18px; padding: 22px
 .h-links { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--line); padding-top: 14px; }
 .h-links button { display: flex; align-items: center; gap: 14px; background: none; border: 0; border-radius: 10px; padding: 11px 12px; color: #c4d4e6; font: 500 17px/1 var(--f-body); text-align: left; }
 .h-links button svg { width: 20px; height: 20px; flex: none; }
+.h-links button.h-ver, html.is-android body.ui2 .h-links button.h-ver, html.is-android body.ui2.tvc .h-links button.h-ver { font: 500 12px/1 var(--f-mono); color: #6f86a3; padding: 6px 6px; gap: 0; flex: none; }
+.h-links button.h-ver:focus-visible { color: #fff; }
 .h-links button[aria-current="true"] { color: var(--sky); background: #0b2038; font-weight: 600; }
 .h-links button:hover, .h-links button:focus-visible { background: #0b2038; outline: none; color: #fff; }
 .h-links button:focus-visible { box-shadow: inset 0 0 0 2px var(--tally); }
@@ -585,6 +596,7 @@ html.is-android body.ui2 .home, html.is-android body.ui2 .rundown { grid-column:
   html.is-android body.ui2 .h-links { grid-area: links; flex-wrap: nowrap; justify-content: center; overflow-x: auto; padding-top: 6px; margin-top: 4px; border-top: 1px solid var(--line); gap: 2px; scrollbar-width: none; }
   html.is-android body.ui2 .h-links button { padding: 8px 10px; gap: 7px; font-size: 14px; white-space: nowrap; flex: none; }
   html.is-android body.ui2 .h-links button svg { width: 17px; height: 17px; }
+  @media (max-width: 900px) { html.is-android body.ui2 .h-links button { padding: 8px 5px; gap: 5px; font-size: 13px; } html.is-android body.ui2 .h-links button.h-ver { padding: 6px 4px; font-size: 11px; } }
   html.is-android body.ui2 .h-tiles { grid-area: tiles; width: 100%; }
   /* kutular ince: simge solda, yazı yanında (dizi sayfasındaki gibi kısa başlık → aşağıdakiler ekrana sığar) */
   html.is-android body.ui2 .h-tile { min-height: 0; height: 64px; flex-direction: row; justify-content: center; text-align: left; gap: 14px; padding: 0 16px; }
@@ -716,6 +728,7 @@ html.is-android body.ui2.tvc .h-acc small { text-align: center; }
       <button type="button" data-hl="remote" id="hlRemote" title="Telefonu kumanda yap" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="3"/><circle cx="12" cy="9" r="2.2"/><path d="M10 15h.01M14 15h.01M12 18h.01"/></svg>Kumanda</button>
       <button type="button" data-hl="account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Hesap</button>
       <button type="button" data-hl="update" id="hlUpdate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg><span id="hlUpdTxt">Güncelle</span></button>
+      <button type="button" class="h-ver" id="hlVer" hidden title="Sürüm (bayi için 5 kez bas)"></button>
     </div>
     <div class="h-acc"><div class="h-pl" id="hPl"></div><small id="hAcc"></small></div>
   </nav>
@@ -914,7 +927,7 @@ html.is-android body.ui2.tvc .h-acc small { text-align: center; }
 </div>
 <div class="numzap" id="numzap" hidden></div>
 <div class="modal" id="shareDlg" hidden>
-  <div class="sheet share-sheet" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+  <div class="sheet share-sheet qr-sheet" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
     <h2 id="shareTitle">Listeyi paylaş</h2>
     <p class="hint" id="shareHint"></p>
     <label class="chk"><input type="checkbox" id="shareLock"> 4 haneli kilit koy (karşı taraf bu rakamları bilmeden açamaz)</label>
@@ -943,7 +956,7 @@ html.is-android body.ui2.tvc .h-acc small { text-align: center; }
   </div>
 </div>
 <div class="modal" id="rcvDlg" hidden>
-  <div class="sheet share-sheet" role="dialog" aria-modal="true" aria-labelledby="rcvTitle">
+  <div class="sheet share-sheet qr-sheet" role="dialog" aria-modal="true" aria-labelledby="rcvTitle">
     <h2 id="rcvTitle">Telefondan liste gönder</h2>
     <p class="hint" id="rcvHint">Telefon ile bu cihaz <b>aynı Wi-Fi'da</b> olsun. Telefonun kamerasıyla QR kodu okut, açılan sayfaya paylaşım bağlantısını yapıştır ve <b>Gönder</b>'e bas.</p>
     <div class="share-qr" id="rcvQr"></div>
@@ -952,7 +965,7 @@ html.is-android body.ui2.tvc .h-acc small { text-align: center; }
   </div>
 </div>
 <div class="modal" id="rmtDlg" hidden>
-  <div class="sheet share-sheet" role="dialog" aria-modal="true" aria-labelledby="rmtTitle">
+  <div class="sheet share-sheet qr-sheet" role="dialog" aria-modal="true" aria-labelledby="rmtTitle">
     <h2 id="rmtTitle">Telefonu kumanda yap</h2>
     <p class="hint">Telefonun kamerasıyla QR kodu okut, açılan sayfa kumanda olur. Telefon ile bu cihaz <b>aynı Wi-Fi'da</b> olsun. Bir kere eşleşmek yeter: telefondaki sayfayı ana ekrana eklersen sonra doğrudan açılır.</p>
     <div class="share-qr" id="rmtQr"></div>
@@ -1733,13 +1746,7 @@ html.is-android body.ui2.tvc .h-acc small { text-align: center; }
   function lsd(k) { try { localStorage.removeItem(k); } catch (e) {} }
   var TV_VER = lsg('tv.cur') || window.__tvBuilt || '';
   window.__tvVer = TV_VER;
-  // sürüm ana sayfada da görünsün (sağ altta küçük)
-  setTimeout(function () {
-    var h = document.getElementById('home'); if (!h || !TV_VER || document.getElementById('tvVerTag')) return;
-    var d = document.createElement('div'); d.id = 'tvVerTag'; d.textContent = 'Sürüm ' + TV_VER;
-    d.style.cssText = 'position:fixed;right:22px;bottom:14px;font-size:13px;color:#6f86a3;pointer-events:none;z-index:1';
-    h.appendChild(d);
-  }, 500);
+  // sürüm ana sayfada alt şeridin en sağında (index.html #hlVer); köşedeki ayrı yazı kalktı (2.1.61)
   // yeni sürüm sorunsuz açıldı (Samsung oynatıcısı da hazır): onay; gelmezse yükleyici bir sonraki açılışta bu sürümü atlar
   // Onay erken verilir: sayfa buraya kadar çalıştıysa sürüm sağlamdır. (Eskiden 6 sn bekleniyordu; bu sürede
   // uygulamadan çıkılınca yükleyici yeni sürümü "bozuk" sayıp TV'deki eski sürümü açıyordu.)
@@ -2302,6 +2309,9 @@ function cachePut(id, text, at) {
 }
 // İşlenmiş liste önbelleği (TV / Android): 50 bin+ kayıtlı listeyi her açılışta baştan işlemek TV'de 15-25 sn sürüyor;
 // hazır nesneleri IndexedDB'den okumak birkaç kat hızlı. Şifreli önbellek kullanan Windows'ta kapalı (içinde açık linkler olur).
+function setVerTag(v) { var b = $('hlVer'); if (!b || !v) return; b.textContent = 'v' + String(v).replace(/^v/i, '').split(' ')[0]; b.hidden = false; }
+function verTagInit() { try { if (NATIVE && NATIVE.appVersionName) setVerTag(NATIVE.appVersionName()); else if (TIZEN && window.__tvVer) setVerTag(window.__tvVer); else if (DESKTOP && DESKTOP.version) DESKTOP.version().then(setVerTag); } catch (e) {} }
+verTagInit(); setTimeout(verTagInit, 700); setTimeout(verTagInit, 2500);
 var PARSED_ON = !SEAL && !DESKTOP, PARSED_V = 'p1:' + (window.__tvVer || window.__tvBuilt || (NATIVE && NATIVE.appVersionName ? (function () { try { return NATIVE.appVersionName(); } catch (e) { return ''; } })() : ''));   // sürüm değişince yeniden işlenir
 function parsedPut(id, d) {
   if (!idb || !PARSED_ON) return;
@@ -5307,6 +5317,12 @@ $('btnSettings').onclick = openModal;
    Her sürüme sade Türkçe kısa maddeler. Yeni sürüm eklerken listenin BAŞINA yaz (CI son sürümün maddelerini surum.json'a koyar:
    güncelleme sorulurken pencerede görünür). Güncelleme sonrası ilk açılışta bir kez "Yenilikler" penceresi çıkar. */
 var YENILIKLER = /*YEN*/[
+ { "v": "2.1.61", "n": [
+  "Film açarken uygulamanın çökmesi düzeltildi (TCL). Oynatıcı artık ekran kurulmadan ekrana dokunmuyor.",
+  "Ana sayfada alt menü şeridi ortalandı; sürüm yazısı (v2.1.xx) şeridin en sağına, Güncelle'nin yanına alındı. Her cihazda aynı yerde.",
+  "Hata kaydını telefona QR ile gönderirken pencere artık TV ekranına sığıyor: QR küçüldü, kayıt yazısı kutuda kaydırılıyor, düğmeler hep görünüyor. Aynı düzen diğer QR pencerelerinde de var.",
+  "Oynatıcıdan çıkıp hemen tekrar film açınca oluşabilecek boş liste hatası giderildi."
+ ] },
  { "v": "2.1.60", "n": [
   "Film açılışı hızlandı: oynatıcı önceden hazırlanıyor, yayın isteği ekran kurulurken başlıyor, film daha küçük tamponla başlıyor.",
   "Açılış ölçümleri her açılış için tam satır olarak tutuluyor (son 10); hata kaydı QR ile kesilmeden geliyor.",
@@ -5935,7 +5951,7 @@ $('shareWa').onclick = function () {
 /* ---------- bayi modu: paylaşma yalnız bayi kodu girilen cihazda ----------
    Kod programın içinde açık yazılı durmaz, yalnızca tuzlu SHA-256 karşılığı var.
    Açmak için: Listeler penceresinin en altındaki sürüm yazısına 5 kez dokun (ya da üstündeyken Enter). */
-var BAYI_H = 'f63d5c7e76e8716312bb06d8a4f993ff109fc87c2126e57052e0c686b44c7e10';
+var BAYI_H = '2f12df5eceaf43db51a315c7993ba2a1db195ec7b48c32430ea7b4fc3effc6e5';
 var BAYI = lsGet('bayi', false) === BAYI_H;
 var bayiTaps = 0, bayiTapT = 0;
 function bayiTap() {
@@ -5951,6 +5967,7 @@ function bayiOpen() {
   $('bayiDlg').hidden = false; (BAYI || tvOn() ? $('bayiYes') : $('bayiCode')).focus();
 }
 $('appVer').addEventListener('click', bayiTap);
+$('hlVer').addEventListener('click', bayiTap);   // ana sayfa şeridindeki sürüm: 5 kez bas / Tamam (bayi)
 $('appVer').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); bayiOpen(); } });
 $('bayiNo').onclick = function () { $('bayiDlg').hidden = true; };
 $('bayiCode').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); $('bayiYes').click(); } };
@@ -6776,7 +6793,7 @@ if (NATIVE && NATIVE.logError) {
 /* ---------- +18 sıfırlama kodu: talep no + tarih -> 6 hane (HMAC-SHA256) ----------
    Anahtar = PBKDF2-SHA256(bayi kodunun özeti, sabit tuz, 20000). Bayi kodunun kendisi uygulamada yoktur.
    Aynı hesap bayi aracı sayfasında (bayi.html) da yapılır; tek bir yöntem, iki yerde aynı sonuç. */
-var RS_KEY_ENC = '';   // scripts/bayi-anahtar.mjs doldurur (maskelenmiş türetilmiş anahtar; bayi kodu burada YOK)
+var RS_KEY_ENC = 'bb76c379dcdd82fd14e343809e085aaecc21e51678d110453e798c8e5bc14bbe';   // scripts/bayi-anahtar.mjs doldurur (maskelenmiş türetilmiş anahtar; bayi kodu burada YOK)
 var RS = (function () {
   var K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
     0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
