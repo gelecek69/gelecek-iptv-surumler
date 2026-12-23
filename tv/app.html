@@ -1,4 +1,4 @@
-<script>window.__tvBuilt="2.1.64";</script>
+<script>window.__tvBuilt="2.1.65";</script>
 <title>Gelecek IPTV</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -195,9 +195,11 @@ button { cursor: pointer; }
 .fav.on { color: var(--tally); }
 /* Favori yıldızı: favoride dolu sarı ★, değilse ince çizgili soluk ☆ (hangisinin favori olduğu açıkça görünür) */
 .fav { color: #5d7596; }
-.fav svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
-.fav.on, .fav.on svg { color: #ff9f1c; }
-.fav.on svg { fill: #ff9f1c; stroke: #ff9f1c; }
+.fav.on { color: #ff9f1c; }
+.h-it { position: relative; }
+.hi-star { position: absolute; top: 3px; right: 6px; font-size: 15px; line-height: 1; color: #5d7596; pointer-events: none; }
+.hi-star.on { color: #ff9f1c; }
+.h-it .hi-t { padding-right: 18px; }
 .ttl .osd-star, .osd-star { color: #ff9f1c; }
 .empty { padding: 32px 20px; color: var(--muted); text-align: center; }
 
@@ -2789,9 +2791,18 @@ function verCollapse(src, items) {
   }
   return out;
 }
+var FVK = null, FVKS = '';
+function favVk() {   // favori kayıtların "aynı yapım" anahtarları: birleşik sürümlerde başka kimlikli kopya favoriyse kart da favori görünür
+  var sg = favs.size + ':' + ((cat.all && cat.all.length) || 0);
+  if (FVK && FVKS === sg) return FVK;
+  FVK = {}; FVKS = sg;
+  favs.forEach(function (k) { var c = cat.byKey && cat.byKey[k]; if (c && (c.kind === 'movie' || c.kind === 'series')) { var vk = verKey(c); if (vk) FVK[vk] = 1; } });
+  return FVK;
+}
 function favOf(c) {
   if (favs.has(c.key)) return true;
   var v = c._vers; if (v) for (var i = 0; i < v.length; i++) if (favs.has(v[i].key)) return true;
+  if (c.kind === 'movie' || c.kind === 'series') { var vk = verKey(c); if (vk && favVk()[vk]) return true; }
   return false;
 }
 function grpSortLabel() { return GRPSORT === 'az' ? 'A → Z' : GRPSORT === 'za' ? 'Z → A' : (tvSortItems() ? 'en yeni önce' : 'listedeki sıra'); }
@@ -3009,15 +3020,15 @@ function drawRows() {
       var logo = c.logo && LOGOS ? '<img loading="lazy" decoding="async" alt="" src="' + esc(c.logo) + '" onerror="this.remove()">' : '';
       el.innerHTML = '<span class="num">' + (c.kind === 'episode' && c.ep ? c.ep : i + 1) + '</span><span class="logo">' + logo + (c.logo ? '' : esc(initials(c.name))) + '</span>' +
         '<span class="nm">' + rowText(c) + '</span>' +
-        (c.kind === 'series' ? '<span class="ends"><button class="fav" tabindex="-1" aria-label="Favori" data-fav="' + i + '"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 2.5 2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg></button><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></span></span>'
+        (c.kind === 'series' ? '<span class="ends">' + favBtn(i, c) + '<span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></span></span>'
           : c.kind === 'episode' ? '<span></span>'
-          : '<button class="fav" tabindex="-1" aria-label="Favori" data-fav="' + i + '"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 2.5 2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg></button>');
+          : favBtn(i, c));
       innerEl.appendChild(el); rowsCache[i] = el;
     }
     el.classList.toggle('sel', i === sel);
     el.classList.toggle('playing', !!playing && c.key === playing.key);
     el.setAttribute('aria-selected', i === sel);
-    var fv = el.querySelector('.fav'); if (fv) fv.classList.toggle('on', favOf(c));
+    var fv = el.querySelector('.fav'); if (fv) favStarSet(fv, favOf(c));
   }
   for (var k in rowsCache) if (!keep[k]) { rowsCache[k].remove(); delete rowsCache[k]; }
   epgQueueVisible(a, b);
@@ -3052,6 +3063,11 @@ function cleanRelease(n) {
   return t.length >= 3 ? t : n;
 }
 function npSub(np) { var a = []; if (np.rating) a.push('<span class="tag rate">★ ' + esc(np.rating) + '</span>'); if (np.genre) a.push(esc(np.genre)); if (np.year) a.push(esc(np.year)); return a; }
+/* Favori yıldızı: durum her çizimde ve her değişimde doğrudan öğenin üstüne yazılır (sınıf + svg özellikleri), böylece önbellekteki ya da yeniden kullanılan kart eski yıldızı taşıyamaz */
+var STAR_D = 'm12 2.5 2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z';
+function starSvg(on) { return '<svg viewBox="0 0 24 24" fill="' + (on ? '#ff9f1c' : 'none') + '" stroke="' + (on ? '#ff9f1c' : 'currentColor') + '" stroke-width="1.8" stroke-linejoin="round"><path d="' + STAR_D + '"/></svg>'; }
+function favBtn(i, c) { var on = favOf(c); return '<button class="fav' + (on ? ' on' : '') + '" tabindex="-1" aria-label="Favori" aria-pressed="' + on + '" data-fav="' + i + '">' + starSvg(on) + '</button>'; }
+function favStarSet(b, on) { if (!b || (b._on === on && b.classList.contains('on') === on)) return; b._on = on; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.innerHTML = starSvg(on); }
 var KIND_TAG = { live: 'Canlı', movie: 'Film', series: 'Dizi', episode: 'Bölüm' };
 function rowText(c) {
   var title, sub = [], p = posGet(c);
@@ -3059,7 +3075,7 @@ function rowText(c) {
     title = (c.ep ? c.ep + '. Bölüm' : c.name) + (c.title ? ' · ' + c.title : '');
     sub.push('Sezon ' + (c.season || 1)); if (c.duration) sub.push(fmtTime(c.duration));
   } else {
-    title = c.name; var np = tvOn() && nameParts(c);
+    title = c.name; var np = (tvOn() || TIZEN || favMode) && nameParts(c);
     if (np) title = np.title;
     if (kind === 'all') sub.push('<span class="tag">' + KIND_TAG[c.kind] + '</span>');
     if (np && !np.plain) sub = sub.concat(npSub(np)); else sub.push(esc(c.group));
@@ -3079,9 +3095,9 @@ function cardHtml(c, i) {
     return '<span class="pst"><span class="cno">' + (i + 1) + '</span>' + (c.logo && LOGOS ? '<img loading="lazy" decoding="async" alt="" src="' + esc(c.logo) + '" onerror="this.remove()">' : '<span class="cin">' + esc(initials(c.name)) + '</span>') +
       (lp ? '<span class="prog"><i style="width:' + lp + '%"></i></span>' : '') + '</span>' +
       '<span class="cap"><b>' + esc(c.name) + '</b><small>' + (en ? '<span class="ep-t">' + esc(en.t) + '</span> · ' + hhmm(en.s) + '–' + hhmm(en.e) : esc(c.group || '')) + '</small></span>' +
-      '<button class="fav" tabindex="-1" aria-label="Favori" data-fav="' + i + '"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 2.5 2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg></button>';
+      favBtn(i, c);
   }
-  var p = posGet(c), pct = p && p.d ? Math.min(100, Math.round(p.t / p.d * 100)) : 0, sub = [], np = tvOn() && nameParts(c);
+  var p = posGet(c), pct = p && p.d ? Math.min(100, Math.round(p.t / p.d * 100)) : 0, sub = [], np = (tvOn() || TIZEN || favMode) && nameParts(c);
   if (np) sub = npSub(np); else if (c.year) sub.push(esc(c.year));
   if (c.kind === 'series' && c.episodes) sub.push(c.episodes.length + ' bölüm');
   if (c._vers) sub.push('<span class="tag">' + c._vers.length + ' sürüm</span>');
@@ -3089,7 +3105,7 @@ function cardHtml(c, i) {
   return '<span class="pst">' + esc(initials(c.name)) + (c.logo && LOGOS ? '<img loading="lazy" decoding="async" alt="" src="' + esc(c.logo) + '" onerror="this.remove()">' : '') +
     (pct ? '<span class="prog"><i style="width:' + pct + '%"></i></span>' : '') + (c.kind === 'series' ? '<span class="ser">DİZİ</span>' : '') + '</span>' +
     '<span class="cap"><b>' + esc(np ? np.title : c.name) + '</b><small>' + sub.join(' · ') + '</small></span>' +
-    '<button class="fav" tabindex="-1" aria-label="Favori" data-fav="' + i + '"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 2.5 2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg></button>';
+    favBtn(i, c);
 }
 function ensureVisible(i) {
   var G = grid(), h = G.h, t = Math.floor(i / G.cols) * h;
@@ -3130,7 +3146,9 @@ listEl.addEventListener('click', function (e) {
 function openItem(c) { if (!c) return; if (c.kind === 'series') openSeries(c); else play(c, view); }
 function toggleFav(c) {
   if (!c) return;
-  if (favOf(c)) { favs.delete(c.key); (c._vers || []).forEach(function (v) { favs.delete(v.key); }); } else favs.add(c.key);
+  FVK = null;
+  if (favOf(c)) { favs.delete(c.key); (c._vers || []).forEach(function (v) { favs.delete(v.key); }); var vk0 = verKey(c); if (vk0) Array.from(favs).forEach(function (k) { var o = cat.byKey && cat.byKey[k]; if (o && verKey(o) === vk0) favs.delete(k); }); } else favs.add(c.key);
+  FVK = null;
   lsSet('favs', Array.from(favs));
   if (group === '__fav' && !sv) refilter(false); else { rowsCache = {}; innerEl.innerHTML = ''; drawRows(); }
   renderGroups();
@@ -5019,7 +5037,7 @@ function epgPump() {
     epgGet(c).then(function () { epgRowUpd(this); }.bind(c), function () {}).then(function () { epgBusy--; epgPump(); });
   }
 }
-function cardRefresh(el, c, i) { el.innerHTML = cardHtml(c, i); var fv = el.querySelector('.fav'); if (fv) fv.classList.toggle('on', favOf(c)); }
+function cardRefresh(el, c, i) { el.innerHTML = cardHtml(c, i); var fv = el.querySelector('.fav'); if (fv) favStarSet(fv, favOf(c)); }
 function epgRowUpd(c) {
   for (var k in rowsCache) { if (view[k] === c) { var nm = rowsCache[k].querySelector('.nm'); if (nm) nm.innerHTML = rowText(c); else if (rowsCache[k]._p) cardRefresh(rowsCache[k], c, +k); } }
   panes.forEach(function (p) { if (p.ch === c && !p.osdEl.classList.contains('hide')) p.showOsd(); });
@@ -5359,6 +5377,11 @@ $('btnSettings').onclick = openModal;
    Her sürüme sade Türkçe kısa maddeler. Yeni sürüm eklerken listenin BAŞINA yaz (CI son sürümün maddelerini surum.json'a koyar:
    güncelleme sorulurken pencerede görünür). Güncelleme sonrası ilk açılışta bir kez "Yenilikler" penceresi çıkar. */
 var YENILIKLER = /*YEN*/[
+ { "v": "2.1.65", "n": [
+  "Film, Dizi ve Canlı listelerinde favori yıldızı düzeltildi: favori olanda dolu sarı ★, olmayanda soluk çizgili ☆. Uzun Tamam'dan sonra anında değişir; afiş ve satır görünümünde, arama sonuçlarında ve listeye dönünce ya da uygulama yeniden açılınca doğru görünür. Aynı filmin birleşik sürümlerinden biri favoriyse kart da favori görünür.",
+  "Ana sayfa şeritlerindeki kartlarda da yıldız var; favoriyse sarı dolu, değilse soluk.",
+  "Favoriler sayfasında film adları artık her cihazda temiz görünür: ad, ★ puan, tür ve yıl. Samsung'daki listelerde de aynı temiz görünüm kullanılır."
+ ] },
  { "v": "2.1.64", "n": [
   "Ana sayfada dördüncü kutu: Favoriler. Altında favori sayısı yazar; girince Tümü, Canlı, Film, Dizi sekmeleriyle tüm favorilerin listesi açılır.",
   "İzlemeye devam et, Son izlenen kanallar ve Favoriler şeritlerinde bir kartın üstünde Tamam'a uzun basınca küçük pencere açılır: Listeden kaldır, Favorilerden çıkar, Vazgeç. Aynısı Son görünümünde de var; bilgisayarda sağ tık, telefonda uzun dokunuş çalışır.",
@@ -6393,6 +6416,7 @@ function stripData() {
   return out;
 }
 var stripLists = {};
+function stFav(c) { var f = c.kind === 'episode' && c.parentKey && cat.byKey && cat.byKey[c.parentKey] || c; return favOf(f); }
 function renderStrips() {
   var box = $('hStrips'); if (!box) return;
   var S = stripData(); stripLists = {};
@@ -6405,7 +6429,7 @@ function renderStrips() {
       var sub = snp && !snp.plain && !p ? [snp.rating ? '★ ' + snp.rating : '', snp.genre, snp.year].filter(Boolean).join(' · ') :  c.kind === 'episode' ? 'S' + (c.season || 1) + (c.ep ? ' · ' + c.ep + '. bölüm' : '') + (p ? ' · ' + fmtTime(p.t) : '')
         : p ? fmtTime(p.t) + (p.d ? ' / ' + fmtTime(p.d) : '') : (c.kind === 'live' ? (EPG_ON && epgNow(c) ? epgNow(c).t : c.group || '') : c.kind === 'series' ? 'Dizi' : c.group || '');
       return '<button type="button" class="h-it" data-hs="' + st.id + '" data-hi="' + i + '"><span class="hi-l">' + (c.logo && LOGOS ? '<img loading="lazy" alt="" src="' + esc(c.logo) + '" onerror="this.remove()">' : esc(initials(nm))) + '</span>' +
-        '<span class="hi-t"><b>' + esc(nm) + '</b><small>' + esc(sub) + '</small></span>' + (pct ? '<i class="hi-p" style="width:' + pct + '%"></i>' : '') + '</button>';
+        '<span class="hi-t"><b>' + esc(nm) + '</b><small>' + esc(sub) + '</small></span><span class="hi-star' + (stFav(c) ? ' on' : '') + '" aria-hidden="true">' + (stFav(c) ? '★' : '☆') + '</span>' + (pct ? '<i class="hi-p" style="width:' + pct + '%"></i>' : '') + '</button>';
     }).join('') + '</div></div>';
   }).join('');
   document.body.classList.toggle('h-has-strips', S.length > 0);
